@@ -90,7 +90,8 @@ html[lang="fa"] .panel h2{font-family:var(--fa);font-weight:800}
 .piece svg{flex:none}
 .piece b{display:block;font-size:14px}
 .piece small{color:var(--ink-2);font-size:12px}
-.piece .cnt{margin-inline-start:auto;font-family:var(--en);font-weight:700;font-size:13px;color:var(--ink-2)}
+.piece .cnt{margin-inline-start:auto;font-family:var(--en);font-weight:700;font-size:13px;color:var(--ink-2);direction:ltr;unicode-bidi:isolate}
+.piece .cnt,.cHead b,.contestHud b,.big,#xSeenN,#fPct,#pfBig,#rVal,#xThVal,#xTwoVal{direction:ltr;unicode-bidi:isolate}
 .tally{padding:14px;border-radius:12px;background:var(--paper-2);border:1px dashed var(--line);margin-bottom:12px}
 .tally .lbl{font-size:12px;color:var(--ink-2);margin-bottom:4px}
 .tally .eq{font-family:var(--en);font-size:19px;font-weight:700;direction:ltr;text-align:left}

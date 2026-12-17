@@ -3,9 +3,9 @@
 سایت تعاملی برای درس حالت جامد: ساخت سلول واحد، شبکه‌ی وارون، پراش اشعه‌ی ایکس، ابر‌سلول سه‌بعدی و حالت مسابقه.
 یک سایت ایستا بدون بیلد است که با HTML، CSS و JavaScript ماژولار نوشته شده و برای اجرا فقط یک مرورگر مدرن با WebGL لازم دارد.
 
-> **وضعیت:** آمادهٔ بازبینی نهایی. مخزن Git به‌صورت محلی ساخته و کامیت شده است؛ مراحل push و انتشار در GitHub Pages بعد از تأیید شما انجام می‌شود.
+> **وضعیت:** منتشر شده روی GitHub Pages: [xdmustafa.github.io/Crystal-Workshop](https://xdmustafa.github.io/Crystal-Workshop/)
 >
-> **وضعیت Git:** شاخهٔ `main`، کامیت اولیهٔ `5a25378`. هنوز چیزی به GitHub push نشده است.
+> **مخزن:** [XDMustafa/Crystal-Workshop](https://github.com/XDMustafa/Crystal-Workshop) — شاخهٔ `main`؛ GitHub Pages از ریشهٔ `main` ساخته می‌شود.
 
 ---
 
@@ -64,7 +64,7 @@ python3 -m http.server 8080
 
 ### انتشار روی GitHub Pages
 1. در GitHub یک مخزن خالی بسازید (مثلاً `crystal-workshop`).
-2. بعد از بازبینی نهایی:
+2. برای به‌روزرسانی سایت بعد از تغییرات:
    ```bash
    git remote add origin https://github.com/<user>/crystal-workshop.git
    git push -u origin main
@@ -107,9 +107,9 @@ vendor/katex/       KaTeX 0.16.22 و فونت‌های آن
 **Crystal Workshop** is an interactive solid-state physics teaching site: build unit cells, explore reciprocal lattices, simulate X-ray diffraction, inspect a 3D supercell and run a timed contest.
 It is a plain static site (HTML, CSS, modular JavaScript) with no build step and no server. It only needs a modern browser with WebGL.
 
-> **Status:** Ready for final review. A local Git repository has been created and committed; pushing and publishing to GitHub Pages awaits your approval.
+> **Status:** Published on GitHub Pages: [xdmustafa.github.io/Crystal-Workshop](https://xdmustafa.github.io/Crystal-Workshop/)
 >
-> **Git status:** branch `main`, initial commit `5a25378`. Nothing has been pushed to GitHub yet.
+> **Repository:** [XDMustafa/Crystal-Workshop](https://github.com/XDMustafa/Crystal-Workshop) — branch `main`; GitHub Pages builds from the root of `main`.
 
 ### Modes (menu order)
 1. **Build** — build SC/BCC/FCC/HCP unit cells by slicing atoms, count the fraction at each site and tally the atoms inside the cell.
@@ -159,7 +159,7 @@ Or press **Run** in FreeMilk. The layout is designed for phones too (tested at 3
 
 ### Publish on GitHub Pages
 1. Create an empty GitHub repository (for example `crystal-workshop`).
-2. After final review:
+2. To update the published site after changes:
    ```bash
    git remote add origin https://github.com/<user>/crystal-workshop.git
    git push -u origin main
