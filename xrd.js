@@ -49,7 +49,7 @@ export function xrdActive(key,theta){
   return {peak:pk,lhs,diff,ok:Math.abs(diff)<.03,two};
 }
 
-const margins=w=>{ const sm=w<520; return {lm:sm?36:46,rm:sm?8:14,tm:sm?14:16,bm:sm?22:24}; };
+const margins=w=>{ const sm=w<520; return {lm:sm?36:46,rm:sm?8:14,tm:sm?24:26,bm:sm?22:24}; };
 export function xrdThetaAt(canvas,clientX){
   const r=canvas.getBoundingClientRect(), m=margins(r.width), w=r.width-m.lm-m.rm;
   if(w<=0) return null;
@@ -74,7 +74,10 @@ export function createXrd(view){
 
   function mount(key,theta,active){
     if(root) view.root.remove(root);
-    root=new THREE.Group(); root.position.y=.35;
+    root=new THREE.Group();
+    /* The chart covers the lower part of the canvas, and the readout card the top,
+       so the slab is lifted to sit in the band between them. */
+    root.position.y=window.innerWidth<860?-1.15:1.0;
     const slab=new THREE.Group(); root.add(slab);
     layers=[]; arrows=[]; curId='';
     const ac=css('--accent');
@@ -106,7 +109,12 @@ export function createXrd(view){
     dLabel=makeLabel('d','--ink-2',new THREE.Vector3(.24,0,0),.19);
     root.add(dLabel);
     view.root.add(root);
-    view.orb.dist=12.5; view.orb.ph=.98; view.orb.th=.85; view.upd();
+    /* Fit the camera to the slab's real extent rather than a guessed radius: the
+       canvas is short and wide on a phone and tall on a desktop. The arrows and
+       the beams are left out because they only reach into the corner. */
+    const bb=new THREE.Box3().setFromObject(slab);
+    const radius=Math.max(bb.min.length(),bb.max.length());
+    view.orb.dist=view.fitDist(radius,1.3); view.orb.ph=.98; view.orb.th=.85; view.upd();
     update(theta,active);
   }
 
@@ -167,8 +175,20 @@ export function createXrd(view){
     const ps=xrdPeaks(key), vis=ps.filter(p=>seen.has(p.id)), cur2=2*theta;
     if(!vis.length){
       g.fillStyle=ink2; g.textAlign='center'; g.textBaseline='middle';
-      g.font='13px Estedad, Vazirmatn, Tahoma, sans-serif';
-      g.fillText(T[lang].xrdEmpty,lm+w/2,tm+h/2);
+      const fs=W<520?11:13;
+      g.font=fs+'px Estedad, Vazirmatn, Tahoma, sans-serif';
+      /* Wrap the hint to the plot width; drawn as one line it ran off the edge
+         of a phone chart. */
+      const words=T[lang].xrdEmpty.split(' '), maxW=w-16, lines=[];
+      let line='';
+      for(const word of words){
+        const test=line?line+' '+word:word;
+        if(g.measureText(test).width>maxW && line){ lines.push(line); line=word; }
+        else line=test;
+      }
+      if(line) lines.push(line);
+      const lh=fs*1.45, y0=tm+h/2-(lines.length-1)*lh/2;
+      lines.forEach((ln,i)=>g.fillText(ln,lm+w/2,y0+i*lh));
     } else {
       let maxI=0; const N=Math.max(160,Math.round(w)), pts=[], sig=.55;
       for(let i=0;i<=N;i++){

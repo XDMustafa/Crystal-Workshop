@@ -359,7 +359,9 @@ function panel(){
     }).join('')+`<p class="score">${x.score(n(sc,0),n(4,0))}</p>`;
   } else if(st.mode===7){
     const info=RCP_INFO[st.key], partner=info.partner, sel=st.rcpSel, b=RCP_BASIS[st.key];
-    const basis=[0,1,2].map(i=>M(`${B}mathbf{b}_${i+1}=(${b[i].join(',')})`)).join('، ');
+    /* One math island per vector, and the separator kept outside RTL reordering:
+       three separate inline islands joined by a Persian comma came out reversed. */
+    const basis=[0,1,2].map(i=>`<span class="ltr" dir="ltr">${M(`${B}mathbf{b}_${i+1}=(${b[i].join(',')})`)}</span>`).join(st.lang==='fa'?' ، ':' , ');
     c.innerHTML=`<h2>${x.rcpH}</h2><p class="lede">${x.rcpL}</p>
       <div class="stat"><span>${x.rcpDirect}</span><strong>${x.stLong[st.key]}</strong></div>
       <div class="stat"><span>${x.rcpRecip}</span><strong>${x.rcpPartnerName[partner]} · ${x.rcpEdge[st.key]}</strong></div>
@@ -379,7 +381,7 @@ function panel(){
       <div class="note" style="margin-top:14px">${x.rcpEdgesNote}</div>`;
   } else if(st.mode===8){
     c.innerHTML=`<h2>${x.xrdH}</h2><p class="lede">${x.xrdL}</p>
-      <div class="stat"><span>${x.xrdThetaLbl}</span><strong>${M(B+'theta')} = <span id="xThVal"></span>° · ${M('2'+B+'theta')} = <span id="xTwoVal"></span>°</strong></div>
+      <div class="stat"><span>${x.xrdThetaLbl}</span><strong class="readout">${M(B+'theta')} = <span id="xThVal"></span>° · ${M('2'+B+'theta')} = <span id="xTwoVal"></span>°</strong></div>
       <input type="range" id="xTh" min="${XRD_TMIN}" max="${XRD_TMAX}" step="0.25" value="${st.xrdTheta}">
       <div class="bragg" id="xBrag"></div>
       <div class="stat"><span>${x.xrdSeenLbl}</span><strong id="xSeenN"></strong></div>

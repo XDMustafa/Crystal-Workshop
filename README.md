@@ -1,195 +1,181 @@
-# کارگاه بلور · Crystal Workshop
+<p align="center">
+  <strong>English</strong> · <a href="README.fa.md">فارسی</a>
+</p>
 
-سایت تعاملی برای درس حالت جامد: ساخت سلول واحد، شبکه‌ی وارون، پراش اشعه‌ی ایکس، ابر‌سلول سه‌بعدی و حالت مسابقه.
-یک سایت ایستا بدون بیلد است که با HTML، CSS و JavaScript ماژولار نوشته شده و برای اجرا فقط یک مرورگر مدرن با WebGL لازم دارد.
+# Crystal Workshop · کارگاه بلور
 
-> **وضعیت:** منتشر شده روی GitHub Pages: [xdmustafa.github.io/Crystal-Workshop](https://xdmustafa.github.io/Crystal-Workshop/)
->
-> **مخزن:** [XDMustafa/Crystal-Workshop](https://github.com/XDMustafa/Crystal-Workshop) — شاخهٔ `main`؛ GitHub Pages از ریشهٔ `main` ساخته می‌شود.
+<p align="center">
+  <strong>An interactive teaching site for a solid-state physics course</strong><br/>
+  <sub>Build unit cells · reciprocal lattice · X-ray diffraction · 3D supercell · timed contest</sub>
+</p>
 
----
+<p align="center">
+  <a href="https://xdmustafa.github.io/Crystal-Workshop/"><img src="https://img.shields.io/badge/Live%20site-xdmustafa.github.io%2FCrystal--Workshop-2a6b5e?style=for-the-badge&logo=githubpages&logoColor=white" alt="Live site"></a>
+  <a href="https://github.com/XDMustafa/Crystal-Workshop"><img src="https://img.shields.io/badge/Repo-XDMustafa%2FCrystal--Workshop-7b2040?style=for-the-badge&logo=github&logoColor=white" alt="Repository"></a>
+</p>
 
-## فارسی
+A plain static site — HTML, CSS and modular JavaScript — with no build step and no server.
+It needs only a modern browser with WebGL.
 
-### نگاه کلی
-«کارگاه بلور» یک ابزار آموزشی تعاملی برای درس حالت جامد است. همه‌چیز در مرورگر اجرا می‌شود: Three.js به‌صورت محلی در `vendor/` قرار دارد و فرمول‌های ریاضی با KaTeX (ورودی LaTeX) رندر می‌شوند. هیچ سرور، پایگاه داده یا مرحلهٔ build لازم نیست.
-
-### حالت‌ها (از چپ به راست ترتیب منو)
-1. **ساخت** — ساخت سلول واحد SC/BCC/FCC/HCP با برش اتم‌ها؛ محاسبهٔ سهم هر جایگاه با کسرها و شمارش اتم‌های درون سلول.
-2. **همسایه** — انتخاب اتم و روشن‌کردن نزدیک‌ترین همسایه‌ها؛ نمایش عدد همسایگی و فاصلهٔ نزدیک‌ترین همسایه.
-3. **انباشت** — تغییر شعاع اتم‌ها تا تماس کامل؛ مقایسهٔ بازده انباشتگی با SC/BCC/FCC/HCP.
-4. **پرسش** — چهار پرسش برگهٔ ماکت با بازخورد و توضیح؛ گزینه‌های فاصله با LaTeX نمایش داده می‌شوند.
-5. **لایه** — بازی چیدن لایه‌های فشرده A/B/C و تشخیص HCP، FCC یا نقص چیدمان.
-6. **تاکردن** — انیمیشن تاکردن گستردهٔ کاغذی سلول.
-7. **ویگنر** — سلول ویگنر–سایتز و اولین منطقهٔ بریلوئن.
-8. **وارون** — شبکهٔ وارون تعاملی: سلول مستقیم، نقطه‌های وارون در واحدهای `2π/a`، بردارهای پایهٔ `b₁, b₂, b₃`، کلیک روی نقطه برای دیدن `(hkl)` و `|G|`، مقایسه با شبکهٔ مستقیم هم‌ساختار، منطقهٔ بریلوئن و جابه‌جایی `BCC ↔ FCC`.
-9. **پراش** — شبیه‌سازی پراش پودری با `a = 3.6 Å` و `λ = 1.54 Å` (Cu Kα): تغییر `θ` با اسلایدر یا کشیدن روی نمودار، ظاهر شدن تدریجی پیک‌های مجاز، نمایش زندهٔ قانون براگ `2d sin θ = nλ`، پویش خودکار و هندسهٔ سه‌بعدی صفحه‌ها و پرتوها.
-10. **فوق‌سلول** — ابر‌سلول `3×3×3` برای SC/BCC/FCC با شمارش اتم‌های معادل و نقطه‌های مرزی، انتخاب محور و لایه، صفحهٔ نیمه‌شفاف و کلیک روی اتم برای مختصات سلول.
-11. **مسابقه** — چالش ۱۲۰ ثانیه‌ای: ساخت سلول و پاسخ به ۴ پرسش با امتیازدهی، توقف/ادامه با تغییر حالت، نتیجه و رتبه، و لینک چالش برای دوستان.
-
-### فیزیک و فرمول‌ها
-- شبکهٔ وارون در واحدهای `2π/a`:
-  - SC: همهٔ سه‌تایی‌های صحیح → SC با یال `1`.
-  - BCC: شرط `h + k + l` زوج → FCC با یال `2`.
-  - FCC: همه زوج یا همه فرد → BCC با یال `2`.
-  - `d = a / √(h² + k² + l²)` و `|G| = 2π / d`.
-- پراش: بازتاب‌های مجاز BCC شرط `h + k + l` زوج و FCC شرط «همه زوج یا همه فرد»؛ مرتبه‌های بالاتر همان خانواده به‌صورت `(2h, 2k, 2l)` ظاهر می‌شوند.
-- ابر‌سلول `3×3×3`: تعداد اتم‌های معادل `27 × N` (۲۷، ۵۴ یا ۱۰۸) و تعداد نقطه‌های شبکه‌ی نمایش‌داده‌شده با مرزها ۶۴ برای SC، ۹۱ برای BCC و ۱۷۲ برای FCC.
-- امتیاز مسابقه: هر جایگاه درست `+10`، هر خطا `−2`، تکمیل سلول `+25`، هر پاسخ درست `+15`، و هر ثانیهٔ باقی‌مانده `+1`.
-
-### لینک چالش چگونه کار می‌کند؟
-لینک نتیجه چیزی شبیه این است:
-
-```
-https://<your-site>/#challenge=bcc&score=271
-```
-
-این لینک **کاملاً سمت کاربر** است و هیچ سرور یا پایگاه داده‌ای لازم ندارد:
-- ساختار و رکورد در بخش `#fragment` نشانی قرار می‌گیرند؛ مرورگر این بخش را حتی به سرور نمی‌فرستد.
-- هر کس لینک را باز کند، سایت همان ساختار را با هدف «زدن رکورد» شروع می‌کند.
-- هیچ اطلاعاتی از کاربران ذخیره یا ارسال نمی‌شود و کاربران از نتیجهٔ هم باخبر نمی‌شوند؛ برای فرستادن رکورد جدید، لینک نتیجهٔ تازه را می‌فرستند.
-- برای «جدول امتیاز»، اعلان، حساب کاربری یا ذخیرهٔ نتایج به‌صورت مرکزی به یک بک‌اند یا سرویس serverless نیاز است؛ این نسخه ندارد.
-- میزبانی ایستا مثل GitHub Pages برای این قابلیت کافی است.
-
-### اجرا
-فایل‌ها ایستا هستند و مرحلهٔ build ندارند:
-
-```bash
-cd "Crystal Workshop"
-python3 -m http.server 8080
-# http://localhost:8080
-```
-
-یا در FreeMilk دکمهٔ **Run** را بزنید. برای دیدن سایت روی گوشی، همان صفحه در عرض کم (مثلاً ۳۹۳×۸۵۲) طراحی شده است.
-
-### انتشار روی GitHub Pages
-1. در GitHub یک مخزن خالی بسازید (مثلاً `crystal-workshop`).
-2. برای به‌روزرسانی سایت بعد از تغییرات:
-   ```bash
-   git remote add origin https://github.com/<user>/crystal-workshop.git
-   git push -u origin main
-   ```
-3. در GitHub: **Settings → Pages → Build and deployment → Deploy from a branch**، شاخهٔ `main` و پوشهٔ `/ (root)`.
-4. آدرس عمومی چیزی شبیه `https://<user>.github.io/crystal-workshop/` می‌شود. همان لینک را برای استاد بفرستید؛ لینک‌های چالش هم روی همین دامنه ساخته می‌شوند.
-
-### ساختار پروژه
-```
-index.html          صفحهٔ اصلی، بارگذاری CSS/JS و KaTeX
-style.css           طراحی Liquid Glass، حالت شب، ریسپانسیو گوشی
-app.js              وضعیت برنامه، حالت‌ها، مسابقه، لینک چالش
-scene.js            سلول‌ها، اتم‌ها، صحنهٔ Three.js و پالت
-recip.js            شبکهٔ وارون و اثبات BCC↔FCC
-xrd.js              فیزیک پراش، نمودار 2θ و هندسهٔ براگ
-super.js            ابر‌سلول سه‌بعدی و مختصات سلول‌ها
-stack.js            بازی چیدن لایه‌ها
-fold.js             انیمیشن تاکردن گسترده
-ws.js               سلول ویگنر–سایتز
-i18n.js             متن‌های فارسی/انگلیسی
-vendor/three.*.js   Three.js محلی
-vendor/katex/       KaTeX 0.16.22 و فونت‌های آن
-```
-
-### نکته‌های فنی
-- اعداد رابط کاربری در هر دو نسخه انگلیسی نمایش داده می‌شوند تا با فونت فارسی هم‌ترازی و خوانایی بهتری داشته باشند؛ فرمول‌ها با LaTeX/KaTeX رندر می‌شوند.
-- فونت فارسی از `Estedad` یا `Vazirmatn` استفاده می‌کند و در نبودشان به `Tahoma` برمی‌گردد.
-- همهٔ کتابخانه‌ها محلی هستند؛ سایت به CDN وابستگی ندارد.
-- مرورگرهای مدرن با WebGL پشتیبانی می‌شوند.
-
-### مرحلهٔ بعد
-- **Manim** (انیمیشن ۲–۳ دقیقه‌ای) برای آخر گذاشته شده است؛ اسکریپت آن باید روی سیستم محلی کاربر اجرا شود.
-- صفحه‌های میلر (اختیاری) هنوز ساخته نشده‌اند.
-
----
-
-## English
-
-### Overview
-**Crystal Workshop** is an interactive solid-state physics teaching site: build unit cells, explore reciprocal lattices, simulate X-ray diffraction, inspect a 3D supercell and run a timed contest.
-It is a plain static site (HTML, CSS, modular JavaScript) with no build step and no server. It only needs a modern browser with WebGL.
-
-> **Status:** Published on GitHub Pages: [xdmustafa.github.io/Crystal-Workshop](https://xdmustafa.github.io/Crystal-Workshop/)
+> **Live:** [xdmustafa.github.io/Crystal-Workshop](https://xdmustafa.github.io/Crystal-Workshop/)
 >
 > **Repository:** [XDMustafa/Crystal-Workshop](https://github.com/XDMustafa/Crystal-Workshop) — branch `main`; GitHub Pages builds from the root of `main`.
 
-### Modes (menu order)
-1. **Build** — build SC/BCC/FCC/HCP unit cells by slicing atoms, count the fraction at each site and tally the atoms inside the cell.
+---
+
+## Overview
+
+Everything runs in the browser. Three.js and KaTeX are vendored under `vendor/`, so the site works
+offline and has no CDN dependency. Mathematical notation is typeset from LaTeX with KaTeX, and UI
+numerals stay in Latin digits in both languages so they align with the Persian typeface.
+
+## Modes (menu order)
+
+1. **Build** — build SC/BCC/FCC/HCP unit cells by slicing atoms; work out the fraction each site contributes and tally the atoms inside the cell.
 2. **Nbrs** — pick an atom and light up its nearest neighbours; show coordination number and nearest-neighbour distance.
-3. **Pack** — grow atoms until they touch; compare packing efficiency with SC/BCC/FCC/HCP.
-4. **Quiz** — the four model-sheet questions with feedback and explanations; distance options are typeset with LaTeX.
+3. **Pack** — grow the atoms until they touch; compare packing efficiency against SC/BCC/FCC/HCP.
+4. **Quiz** — the four model-sheet questions with feedback and explanations; the distance options are typeset with LaTeX.
 5. **Stack** — stack close-packed A/B/C layers and classify HCP, FCC or a stacking fault.
-6. **Fold** — animate the paper net folding into the unit cell.
+6. **Fold** — animate a paper net folding into the unit cell.
 7. **W–S** — Wigner–Seitz cell and the first Brillouin zone.
-8. **Recip** — interactive reciprocal lattice: direct cell, reciprocal points in units of `2π/a`, primitive basis `b₁, b₂, b₃`, click a point for `(hkl)` and `|G|`, overlay the direct partner lattice, show the Brillouin zone and swap `BCC ↔ FCC`.
-9. **XRD** — powder diffraction simulation for `a = 3.6 Å`, `λ = 1.54 Å` (Cu Kα): change `θ` with the slider or drag on the chart, reveal allowed peaks progressively, show Bragg’s law `2d sin θ = nλ` live, auto-scan and a 3D plane/beam geometry.
-10. **Super** — `3×3×3` supercell for SC/BCC/FCC with equivalent and boundary-site counts, axis and layer selection, a translucent plane and clickable atoms with cell coordinates.
-11. **Contest** — a 120-second challenge: build the cell and answer four questions for points, pause/resume by switching modes, view the result and rank, and share a challenge link.
+8. **Recip** — interactive reciprocal lattice: direct cell, reciprocal points in units of `2π/a`, primitive basis `b₁, b₂, b₃`, click a point for `(hkl)` and `|G|`, overlay the direct partner lattice, show the Brillouin zone, and swap `BCC ↔ FCC`.
+9. **XRD** — powder-diffraction simulation for `a = 3.6 Å` and `λ = 1.54 Å` (Cu Kα): change `θ` with the slider or by dragging on the chart, reveal allowed peaks progressively, show Bragg's law `2d sin θ = nλ` live, auto-scan, and a 3D plane/beam geometry.
+10. **Super** — a `3×3×3` supercell for SC/BCC/FCC with equivalent and boundary-site counts, axis and layer selection, a translucent plane, and clickable atoms with cell coordinates.
+11. **Contest** — a 120-second challenge: build the cell and answer four questions for points, pause and resume by switching modes, see your result and rank, and share a challenge link.
 
-### Physics and formulas
-- Reciprocal lattice in units of `2π/a`:
-  - SC: all integer triples → SC with edge `1`.
-  - BCC: `h + k + l` even → FCC with edge `2`.
-  - FCC: all even or all odd → BCC with edge `2`.
-  - `d = a / √(h² + k² + l²)` and `|G| = 2π / d`.
-- XRD: BCC keeps `h + k + l` even; FCC keeps all even or all odd. Higher orders of a family appear as `(2h, 2k, 2l)` at larger angles.
-- `3×3×3` supercell: `27 × N` equivalent atoms (27, 54 or 108); drawn boundary-inclusive sites: 64 (SC), 91 (BCC), 172 (FCC).
-- Contest scoring: correct site `+10`, mistake `−2`, cell complete `+25`, correct answer `+15`, and `+1` per second left.
+## Physics and formulas
 
-### How the challenge link works
-A result link looks like:
+### Reciprocal lattice
+
+In units of `2π/a`:
+
+| Direct lattice | Allowed `(hkl)` | Reciprocal lattice | Edge |
+| --- | --- | --- | --- |
+| SC | all integer triples | SC | `1` |
+| BCC | `h + k + l` even | FCC | `2` |
+| FCC | all even or all odd | BCC | `2` |
+
+Interplanar spacing and reciprocal-vector length:
 
 ```
-https://<your-site>/#challenge=bcc&score=271
+d = a / √(h² + k² + l²)        |G| = 2π / d
+```
+
+The primitive reciprocal basis vectors used in the scene:
+
+- SC: `b₁ = (1,0,0)`, `b₂ = (0,1,0)`, `b₃ = (0,0,1)`
+- BCC: `b₁ = (0,1,1)`, `b₂ = (1,0,1)`, `b₃ = (1,1,0)`
+- FCC: `b₁ = (−1,1,1)`, `b₂ = (1,−1,1)`, `b₃ = (1,1,−1)`
+
+### Diffraction
+
+Reflections follow the same selection rules: BCC keeps `h + k + l` even, FCC keeps all even or
+all odd, SC keeps everything. Bragg's law is `2d sin θ = nλ`; higher orders of a family appear as
+`(2h, 2k, 2l)` at larger angles. Peak intensity combines the family's multiplicity with a
+Lorentz–polarisation factor and a Debye–Waller attenuation.
+
+For `a = 3.6 Å` and `λ = 1.54 Å`, the first allowed reflections are:
+
+| Structure | First peaks `(hkl)` | `2θ` |
+| --- | --- | --- |
+| SC | `(100)`, `(110)`, `(111)` | 24.7°, 35.2°, 43.5° |
+| BCC | `(110)`, `(200)`, `(211)` | 35.2°, 50.7°, 63.2° |
+| FCC | `(111)`, `(200)`, `(220)` | 43.5°, 50.7°, 74.5° |
+
+### Supercell
+
+A `3×3×3` block holds `27 × N` equivalent atoms — 27 (SC), 54 (BCC) or 108 (FCC). Atoms sitting on
+the shared boundaries are drawn as well, so the number of spheres on screen is larger: 64 for SC,
+91 for BCC and 172 for FCC.
+
+### Contest scoring
+
+| Event | Points |
+| --- | --- |
+| Correct site placed | `+10` |
+| Mistake | `−2` |
+| Cell completed | `+25` |
+| Correct answer | `+15` |
+| Each second left | `+1` |
+
+## How the challenge link works
+
+A result link looks like this:
+
+```
+https://xdmustafa.github.io/Crystal-Workshop/#challenge=bcc&score=271
 ```
 
 It is **fully client-side** and needs no server or database:
-- Structure and target score live in the URL `#fragment`; browsers do not send the fragment to the server.
-- Anyone opening the link starts the same structure with “beat this score” as the target.
-- Nothing is stored or transmitted, and players are not notified of each other’s attempts; to pass a new score on, send the new result link.
-- A leaderboard, notifications, accounts or centrally stored results would need a backend or serverless database; this version does not have one.
+
+- The structure and target score live in the URL `#fragment`, which browsers never send to the server.
+- Anyone who opens the link starts the same structure with "beat this score" as the target.
+- Nothing is stored or transmitted, and players are not notified of each other's attempts; to pass a
+  new score on, send the new result link.
+- A leaderboard, notifications, accounts or centrally stored results would need a backend or a
+  serverless database; this version does not have one.
 - Any static host, including GitHub Pages, is enough for challenge links.
 
-### Run locally
+## Run locally
+
+The files are static with no build step:
+
 ```bash
 cd "Crystal Workshop"
 python3 -m http.server 8080
 # http://localhost:8080
 ```
 
-Or press **Run** in FreeMilk. The layout is designed for phones too (tested at 393×852).
+Or press **Run** in FreeMilk. The layout is designed for phones as well; it is checked at 393×852.
 
-### Publish on GitHub Pages
+## Publish on GitHub Pages
+
 1. Create an empty GitHub repository (for example `crystal-workshop`).
-2. To update the published site after changes:
+2. Point the local repository at it and push:
    ```bash
    git remote add origin https://github.com/<user>/crystal-workshop.git
    git push -u origin main
    ```
-3. On GitHub: **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`, folder `/ (root)`.
-4. The public URL will be something like `https://<user>.github.io/crystal-workshop/`; send that to your professor. Challenge links use the same domain.
+3. On GitHub: **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`,
+   folder `/ (root)`.
+4. The public URL becomes `https://<user>.github.io/crystal-workshop/`; send that to your professor.
+   Challenge links use the same domain.
 
-### Project layout
+## Project layout
+
 ```
 index.html          entry page, CSS/JS and KaTeX loading
 style.css           Liquid Glass design, dark theme, phone layout
 app.js              state, modes, contest, challenge links
 scene.js            cells, atoms, Three.js scene and palette
-recip.js            reciprocal lattice and BCC↔FCC proof
+recip.js            reciprocal lattice and the BCC↔FCC proof
 xrd.js              diffraction physics, 2θ chart, Bragg geometry
 super.js            3D supercell and cell coordinates
 stack.js            layer-stacking game
 fold.js             paper-net folding animation
 ws.js               Wigner–Seitz cell
 i18n.js             Persian/English strings
+fonts/              Estedad variable font (woff2)
 vendor/three.*.js   local Three.js
 vendor/katex/       KaTeX 0.16.22 and its fonts
 ```
 
-### Technical notes
-- UI numbers use Latin digits in both languages for better alignment with the Persian typeface; mathematical formulas are rendered from LaTeX with KaTeX.
-- Persian text uses `Estedad` or `Vazirmatn`, falling back to `Tahoma`.
+## Technical notes
+
+- Persian text uses a local copy of the **Estedad** variable font (`fonts/Estedad-Variable.woff2`),
+  falling back to `Vazirmatn` and then `Tahoma`. The font is vendored rather than linked so that
+  Persian renders correctly on phones and offline.
+- UI numerals use Latin digits in both languages for better alignment with the Persian typeface;
+  formulas are typeset from LaTeX with KaTeX.
+- Inline formulas are wrapped in an isolated left-to-right run, so a list such as `b₁, b₂, b₃` keeps
+  its order inside right-to-left Persian text.
 - All libraries are vendored locally; there is no CDN dependency.
 - Modern WebGL-capable browsers are supported.
+- After changing `style.css`, bump the `?v=` query in `index.html` so browsers pick up the new file.
 
-### Roadmap
-- **Manim** (2–3 minute animation) is left for last and must be run on the user’s own machine.
-- Miller-indices pages are optional and not built yet.
+## Roadmap
+
+- **Manim** — a 2–3 minute animation of atom slicing and fraction counting; the script must be run on
+  the user's own machine, and is left for last.
+- **Miller planes** — an optional page where the user enters `(hkl)` and sees the cutting plane
+  inside the cell.

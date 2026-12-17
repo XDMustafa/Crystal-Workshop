@@ -186,6 +186,14 @@ export function createView(canvas,onClick){
   ro.observe(canvas);
   const ray=new THREE.Raycaster();
   const pick=(ndc,objs)=>{ray.setFromCamera(ndc,cam);return ray.intersectObjects(objs,true)[0];};
+  /* Distance at which a scene of radius r just fits the frame, whichever way the
+     canvas is shaped: a short phone canvas constrains the vertical extent, a wide
+     desktop one may constrain the horizontal. */
+  const fitDist=(r,pad=1.06)=>{
+    const a=canvas.clientWidth/Math.max(1,canvas.clientHeight) || 1;
+    const v=cam.fov*Math.PI/180/2;
+    return pad*r/(Math.tan(v)*Math.min(1,a));
+  };
   const tweens=[];
   const tick=[];
   renderer.setAnimationLoop(t=>{
@@ -195,5 +203,5 @@ export function createView(canvas,onClick){
     renderer.render(scene,cam);
   });
   upd();
-  return {scene,root,cam,orb,upd,pick,tweens,tick};
+  return {scene,root,cam,orb,upd,pick,tweens,tick,fitDist};
 }
