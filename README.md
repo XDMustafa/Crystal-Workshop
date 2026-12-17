@@ -4,6 +4,8 @@
 یک سایت ایستا بدون بیلد است که با HTML، CSS و JavaScript ماژولار نوشته شده و برای اجرا فقط یک مرورگر مدرن با WebGL لازم دارد.
 
 > **وضعیت:** آمادهٔ بازبینی نهایی. مخزن Git به‌صورت محلی ساخته و کامیت شده است؛ مراحل push و انتشار در GitHub Pages بعد از تأیید شما انجام می‌شود.
+>
+> **وضعیت Git:** شاخهٔ `main`، کامیت اولیهٔ `5a25378`. هنوز چیزی به GitHub push نشده است.
 
 ---
 
@@ -106,6 +108,8 @@ vendor/katex/       KaTeX 0.16.22 و فونت‌های آن
 It is a plain static site (HTML, CSS, modular JavaScript) with no build step and no server. It only needs a modern browser with WebGL.
 
 > **Status:** Ready for final review. A local Git repository has been created and committed; pushing and publishing to GitHub Pages awaits your approval.
+>
+> **Git status:** branch `main`, initial commit `5a25378`. Nothing has been pushed to GitHub yet.
 
 ### Modes (menu order)
 1. **Build** — build SC/BCC/FCC/HCP unit cells by slicing atoms, count the fraction at each site and tally the atoms inside the cell.
