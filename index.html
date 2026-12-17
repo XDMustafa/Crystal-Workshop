@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>کارگاه بلور · Crystal Workshop</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1 id="title"></h1><p id="sub"></p></div>
+  <nav class="structs" id="structs"></nav>
+  <div class="ctrls">
+    <button class="icon" id="langBtn" title="Language">EN</button>
+    <button class="icon" id="themeBtn" title="Theme">☾</button>
+  </div>
+</header>
+<main class="stage">
+  <aside class="panel">
+    <div class="modes" id="modes"></div>
+    <div id="content"></div>
+    <div class="roadmap" id="road"></div>
+  </aside>
+  <section class="viewport" id="vp">
+    <canvas id="c"></canvas>
+    <canvas id="xrdChart"></canvas>
+    <div class="xrdHud" id="xrdHud"></div>
+    <div class="contestHud" id="contestHud">
+      <div><span id="cTimeLblH"></span><b id="cTimeH"></b></div>
+      <div><span id="cScoreLblH"></span><b id="cScoreH"></b></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="hint" id="hint"></div>
+  </section>
+</main>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/auto-render.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
