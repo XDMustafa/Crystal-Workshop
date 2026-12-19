@@ -153,7 +153,11 @@ fa:{
   cTime:'زمان',
   cScore:'امتیاز',
   cSec:'ثانیه',
-  cStruct:'ساختار'
+  cStruct:'ساختار',
+  navRepo:'مخزن گیت‌هاب',
+  navBlog:'پست وبلاگ: کارگاه بلور',
+  themeDark:'تم تیره',
+  themeLight:'تم روشن'
 },
 en:{
   title:'Crystal Workshop', sub:'Build unit cells by hand · Solid State Physics',
@@ -309,7 +313,11 @@ en:{
   cTime:'Time',
   cScore:'Score',
   cSec:'s',
-  cStruct:'Structure'
+  cStruct:'Structure',
+  navRepo:'GitHub repository',
+  navBlog:'Blog post: Crystal Workshop',
+  themeDark:'Switch to dark theme',
+  themeLight:'Switch to light theme'
 }};
 
 export const faDigits = s => String(s);

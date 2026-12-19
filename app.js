@@ -297,7 +297,14 @@ function header(){
   $('structs').innerHTML=KEYS.map(k=>`<button class="chip ${k===st.key&&!noStruct?'on':''}" data-k="${k}" ${noStruct||(noHcp&&k==='hcp')||lock?'disabled':''}><span class="stFull">${x.st[k]}</span><span class="stShort">${k.toUpperCase()}</span></button>`).join('');
   $('modes').innerHTML=x.modes.map((m,i)=>`<button class="${i===st.mode?'on':''}" data-m="${i}"><span class="n">${n(i+1,0)}</span>${m}</button>`).join('');
   $('langBtn').textContent=st.lang==='fa'?'EN':'فا';
-  $('themeBtn').textContent=st.theme==='light'?'☾':'☀';
+  const thLbl=st.theme==='light'? x.themeDark : x.themeLight;
+  const tb=$('themeBtn'); tb.title=thLbl; tb.setAttribute('aria-label', thLbl);
+  const rl=$('repoLink'), bl=$('blogLink');
+  if(rl){ rl.title=x.navRepo; rl.setAttribute('aria-label', x.navRepo); }
+  if(bl){ bl.title=x.navBlog; bl.setAttribute('aria-label', x.navBlog); }
+  const rt=$('repoText'), bt=$('blogText');
+  if(rt){ rt.textContent=x.navRepo; rt.title=x.navRepo; }
+  if(bt){ bt.textContent=x.navBlog; bt.title=x.navBlog; }
 }
 
 function panel(){
