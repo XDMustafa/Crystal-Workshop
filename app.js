@@ -6,7 +6,7 @@ import { wsCell, WS_INFO, BZ_INFO } from './ws.js';
 import { createRecip, RCP_BASIS, RCP_INFO, RCP_EDGE } from './recip.js';
 import { createXrd, xrdPeaks, xrdActive, xrdThetaAt, XRD_TMIN, XRD_TMAX, XRD_A, XRD_LAM } from './xrd.js';
 import { createSuper, superStats } from './super.js';
-import { createWave } from './wave.js';
+import { createWave } from './wave.js?v=20261219';
 
 const $=id=>document.getElementById(id);
 const KEYS=['sc','bcc','fcc','hcp'], per=f=>Object.fromEntries(KEYS.map(k=>[k,f()]));

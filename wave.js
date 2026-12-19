@@ -58,6 +58,14 @@ void main(){
   gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
+/* IEEE 754 binary16 → number, for half-float detector readback */
+function halfToFloat(h) {
+  const s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 0x1f, f = h & 0x3ff;
+  if (e === 0) return s * Math.pow(2, -14) * (f / 1024);
+  if (e === 31) return f ? NaN : s * Infinity;
+  return s * Math.pow(2, e - 15) * (1 + f / 1024);
+}
+
 const CLEAR_FRAG = `
 precision highp float;
 uniform float uEnc;
@@ -216,16 +224,23 @@ void main(){
   vec2 aR = proj(uTapR, uNR);
   float Qs = dot(aS, aS) / (2.0 * uWtS * uWtS);
   float Qr = dot(aR, aR) / (2.0 * uWtR * uWtR);
-  float es = sqrt(clamp(Qs / 0.25, 0.0, 1.0));
-  float er = sqrt(clamp(Qr / 0.25, 0.0, 1.0));
-  gl_FragColor = vec4(es, er, 0.0, 1.0);
+  if (uEnc > 0.5) {
+    /* no float render target: pack each detector in 16 bits across RG and BA */
+    float vs = clamp(Qs / 0.5, 0.0, 1.0) * 65535.0;
+    float vr = clamp(Qr / 0.5, 0.0, 1.0) * 65535.0;
+    float hs = floor(vs / 256.0), ls = floor(vs - 256.0 * hs);
+    float hr = floor(vr / 256.0), lr = floor(vr - 256.0 * hr);
+    gl_FragColor = vec4(hs / 255.0, ls / 255.0, hr / 255.0, lr / 255.0);
+  } else {
+    gl_FragColor = vec4(Qs, Qr, 0.0, 1.0);
+  }
 }`;
 
 export function createWave() {
   const cv = document.getElementById('waveC');
   const chart = document.getElementById('waveChart');
   const mainEl = cv ? cv.parentElement : null;
-  let renderer = null, inited = false, floatRT = true;
+  let renderer = null, inited = false, floatRT = true, detType = 0;
   let scene, cam, quad, clearMat, updMat, dispMat, detMat, detScene, detQuad, detRT, detBuf;
   let rt = [], cur = 0, N = 0, dpr = 1;
 
@@ -244,7 +259,10 @@ export function createWave() {
       renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: false, powerPreference: 'high-performance' });
     } catch (e) { return false; }
     renderer.setClearColor(0x000000, 1);
-    floatRT = !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'));
+    const hasFloat = renderer.extensions.has('EXT_color_buffer_float');
+    const hasHalf = renderer.extensions.has('EXT_color_buffer_half_float');
+    floatRT = hasFloat || hasHalf;
+    detType = hasFloat ? THREE.FloatType : (hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType);
     scene = new THREE.Scene();
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const geo = new THREE.PlaneGeometry(2, 2);
@@ -276,8 +294,8 @@ export function createWave() {
       uCosW: { value: 1 }, uSinW: { value: 0 }, uWtS: { value: 1 }, uWtR: { value: 1 }, uNS: { value: 0 }, uNR: { value: 0 },
       uTapS: { value: tapInit() }, uTapR: { value: tapInit() },
     });
-    detRT = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
-    detBuf = new Uint8Array(4);
+    detRT = new THREE.WebGLRenderTarget(1, 1, { type: detType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false });
+    detBuf = detType === THREE.FloatType ? new Float32Array(4) : (detType === THREE.HalfFloatType ? new Uint16Array(4) : new Uint8Array(4));
 
     if (window.ResizeObserver && mainEl) {
       const ro = new ResizeObserver(() => { if (active) { layout(); } });
@@ -439,9 +457,11 @@ export function createWave() {
     renderer.render(detScene, cam);
     renderer.readRenderTargetPixels(detRT, 0, 0, 1, 1, detBuf);
     renderer.setRenderTarget(null);
-    const eS = detBuf[0] / 255, eR = detBuf[1] / 255;
-    const Qs = eS * eS * 0.25, Qr = eR * eR * 0.25;
-    if (Qr > 1e-5) return { R: Math.max(0, Math.min(1.5, Qs / Qr)), Qs, Qr };
+    let Qs, Qr;
+    if (detType === THREE.FloatType) { Qs = detBuf[0]; Qr = detBuf[1]; }
+    else if (detType === THREE.HalfFloatType) { Qs = halfToFloat(detBuf[0]); Qr = halfToFloat(detBuf[1]); }
+    else { Qs = (detBuf[0] * 256 + detBuf[1]) / 65535 * 0.5; Qr = (detBuf[2] * 256 + detBuf[3]) / 65535 * 0.5; }
+    if (Qr > 1e-6 && isFinite(Qs) && isFinite(Qr)) return { R: Math.max(0, Math.min(1.5, Qs / Qr)), Qs, Qr };
     return null;
   }
 

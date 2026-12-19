@@ -103,8 +103,9 @@ first allowed reflection (`d = a` for SC, `a/√2` for BCC, `a/√3` for FCC), s
 
 The detector is a phase-sensitive aperture perpendicular to the specular direction: it projects
 the complex analytic field `(u, u_prev)` onto the specular plane wave with a Tukey window, and a
-second aperture in the incident wave measures the incident amplitude. The chart shows
-`R = reflected / incident` (mirror-normalised), auto-scaled, with the current θ marker. Moving the
+second aperture in the incident wave measures the incident amplitude. The chart shows `R`, the
+ratio of the specular (mirror) reflection amplitude to the incident wave amplitude, auto-scaled,
+with the current θ marker. Moving the
 θ slider, dragging the analytic chart or clicking a peak chip restarts the simulation from
 scratch.
 
