@@ -196,12 +196,13 @@ export function createView(canvas,onClick){
   };
   const tweens=[];
   const tick=[];
+  let paused=false;
   renderer.setAnimationLoop(t=>{
     if(orb.auto){orb.th+=.0025;upd();}
     for(let i=tweens.length-1;i>=0;i--){const w=tweens[i];const k=Math.min(1,(t-(w.t0??=t))/w.dur);w.step(1-Math.pow(1-k,3),k);if(k>=1)tweens.splice(i,1);}
     tick.forEach(f=>f(t));
-    renderer.render(scene,cam);
+    if(!paused) renderer.render(scene,cam);
   });
   upd();
-  return {scene,root,cam,orb,upd,pick,tweens,tick,fitDist};
+  return {scene,root,cam,orb,upd,pick,tweens,tick,fitDist,setPaused:v=>{paused=!!v;}};
 }

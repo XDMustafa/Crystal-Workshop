@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>کارگاه بلور · Crystal Workshop</title>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
-<link rel="stylesheet" href="style.css?v=20261220">
+<link rel="stylesheet" href="style.css?v=20261221">
 </head>
 <body>
 <header class="top">
@@ -24,6 +24,19 @@
   </aside>
   <section class="viewport" id="vp">
     <canvas id="c"></canvas>
+    <div class="wavePanel" id="wavePanel">
+      <div class="waveMain"><canvas id="waveC"></canvas></div>
+      <div class="waveSide">
+        <div class="waveMsg" id="waveMsg"></div>
+        <canvas id="waveChart"></canvas>
+        <div class="waveBtns">
+          <button class="mini" id="wPlay" data-a="wplay"></button>
+          <button class="mini" id="wReset" data-a="wreset"></button>
+          <button class="mini" id="wMode" data-a="wmode"></button>
+          <button class="mini" id="w3dBtn" data-a="w3d" data-v="1"></button>
+        </div>
+      </div>
+    </div>
     <canvas id="xrdChart"></canvas>
     <div class="xrdHud" id="xrdHud"></div>
     <div class="contestHud" id="contestHud">
@@ -36,6 +49,6 @@
 </main>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/katex/auto-render.min.js"></script>
-<script type="module" src="app.js?v=20261217"></script>
+<script type="module" src="app.js?v=20261218"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ import { wsCell, WS_INFO, BZ_INFO } from './ws.js';
 import { createRecip, RCP_BASIS, RCP_INFO, RCP_EDGE } from './recip.js';
 import { createXrd, xrdPeaks, xrdActive, xrdThetaAt, XRD_TMIN, XRD_TMAX, XRD_A, XRD_LAM } from './xrd.js';
 import { createSuper, superStats } from './super.js';
+import { createWave } from './wave.js';
 
 const $=id=>document.getElementById(id);
 const KEYS=['sc','bcc','fcc','hcp'], per=f=>Object.fromEntries(KEYS.map(k=>[k,f()]));
@@ -14,7 +15,7 @@ const noHcpMode=m=>m>=5&&m!==10;
 const st={ lang:localStorage.cw_lang||'fa', theme:localStorage.cw_theme||'light', key:'bcc', mode:0, piece:null,
   placed:per(()=>new Set()), miss:per(()=>0), r:.2, ans:per(()=>({})), nbSel:null, foldT:0,
   rcpCmp:false, rcpBZ:false, rcpSel:null,
-  xrdTheta:XRD_TMIN, xrdSeen:new Set(), xrdAuto:false, xrdLast:0,
+  xrdTheta:XRD_TMIN, xrdSeen:new Set(), xrdAuto:false, xrdLast:0, wave3d:false,
   supAxis:'y', supLay:0, supSel:null,
   contest:{ on:false, phase:'idle', endAt:0, left:CMAX, score:0, build:0, quiz:0, bonus:0, misses:0, used:0, target:null, beat:null } };
 const TRAY={sc:['corner','face','body'],bcc:['corner','face','body'],fcc:['corner','face','body'],hcp:['w60','w120','corner','body']};
@@ -43,21 +44,31 @@ const fold=createFoldAnim(view);
 const recip3d=createRecip(view);
 const xrd3d=createXrd(view);
 const super3d=createSuper(view);
+const wave3=createWave();
 let markers=[], pieces=[], atoms=[], bonds=null;
 function clear(){ view.root.clear(); markers=[]; pieces=[]; atoms=[]; bonds=null; }
 let siteCache={}; const sites=()=>siteCache[st.key]??=S[st.key].sites();
 
 function scene3d(){
-  $('vp').classList.toggle('xrd', st.mode===8);
-  $('xrdChart').classList.toggle('show', st.mode===8);
-  $('xrdHud').classList.toggle('show', st.mode===8);
+  const inXrd=st.mode===8, waveOn=inXrd&&!st.wave3d;
+  $('vp').classList.toggle('xrd', inXrd);
+  $('vp').classList.toggle('wave', waveOn);
+  view.setPaused(waveOn);
+  $('wavePanel').classList.toggle('show', waveOn);
+  $('xrdChart').classList.toggle('show', inXrd);
+  $('xrdHud').classList.toggle('show', inXrd&&st.wave3d);
   $('contestHud').classList.toggle('show', st.mode===10 && (st.contest.phase==='build'||st.contest.phase==='quiz'));
   clear();
   const s=S[st.key], R=view.root;
+  if(!waveOn) wave3.deactivate();
   if(st.mode===4){ stack.mount(); return; }
   if(st.mode===5){ fold.mount(st.key); fold.update(st.foldT); return; }
   if(st.mode===7){ recip3d.mount(st); return; }
-  if(st.mode===8){ xrd3d.mount(st.key, st.xrdTheta, xrdActive(st.key, st.xrdTheta)); return; }
+  if(st.mode===8){
+    if(waveOn) wave3.activate(st.key, st.xrdTheta, st.lang);
+    xrd3d.mount(st.key, st.xrdTheta, xrdActive(st.key, st.xrdTheta));
+    return;
+  }
   if(st.mode===9){ super3d.mount(st); return; }
   if(st.mode===10){
     const ct=st.contest;
@@ -161,6 +172,7 @@ function xrdStep(){
   const a=xrdActive(st.key,st.xrdTheta);
   xrd3d.update(st.xrdTheta,a);
   updXrdUI(a);
+  wave3.setTheta(st.xrdTheta);
 }
 function toggleXrdAuto(){
   if(st.xrdTheta>=XRD_TMAX-1e-6){ st.xrdTheta=XRD_TMIN; st.xrdSeen.clear(); }
@@ -168,6 +180,7 @@ function toggleXrdAuto(){
   const a=xrdActive(st.key,st.xrdTheta);
   xrd3d.update(st.xrdTheta,a);
   updXrdUI(a);
+  wave3.setTheta(st.xrdTheta);
 }
 function updXrdUI(a){
   if(st.mode!==8) return;
@@ -387,6 +400,10 @@ function panel(){
       <div class="stat"><span>${x.xrdSeenLbl}</span><strong id="xSeenN"></strong></div>
       <div class="xlist" id="xList"></div>
       <div class="row" style="margin-top:10px"><button class="btn primary" id="xAuto" data-a="xauto"></button><button class="btn" data-a="xreset">${x.xrdReset}</button></div>
+      <div class="segRow"><span>${x.waveView}</span><div class="chips">
+        <button class="mini ${!st.wave3d?'on':''}" data-a="w3d" data-v="0">${x.waveLive}</button>
+        <button class="mini ${st.wave3d?'on':''}" data-a="w3d" data-v="1">${x.wave3d}</button></div></div>
+      <div class="note" style="margin-top:10px">${x.waveNote}</div>
       <div class="note" style="margin-top:14px">${x.xrdNote(n(XRD_A,2),n(XRD_LAM,2))}</div>
       <p class="meta">${x.xrdPick}</p>`;
     $('xTh').oninput=e=>{ st.xrdTheta=+e.target.value; st.xrdAuto=false; xrdStep(); };
@@ -513,7 +530,11 @@ document.addEventListener('click',e=>{
   else if(b.dataset.a==='rcpBZ'){ st.rcpBZ=!st.rcpBZ; rebuildScene(); panel(); }
   else if(b.dataset.a==='rcpSwap'){ const p=RCP_INFO[st.key].partner; if(p!==st.key){ st.key=p; st.rcpSel=null; st.piece=null; render(); } }
   else if(b.dataset.a==='xauto'){ toggleXrdAuto(); }
-  else if(b.dataset.a==='xreset'){ resetXrd(); render(); }
+  else if(b.dataset.a==='xreset'){ resetXrd(); wave3.setTheta(st.xrdTheta,true); render(); }
+  else if(b.dataset.a==='wplay'){ wave3.togglePlay(); }
+  else if(b.dataset.a==='wreset'){ wave3.reset(); }
+  else if(b.dataset.a==='wmode'){ wave3.toggleMode(); }
+  else if(b.dataset.a==='w3d'){ st.wave3d=b.dataset.v==='1'; render(); }
   else if(b.dataset.xp!==undefined){ const p=xrdPeaks(st.key).find(z=>z.id===b.dataset.xp); if(p){ st.xrdTheta=Math.min(XRD_TMAX,Math.max(XRD_TMIN,p.th)); st.xrdAuto=false; xrdStep(); } }
   else if(b.dataset.sa!==undefined){ st.supAxis=b.dataset.sa; super3d.highlight(st.supSel,st.supAxis,st.supLay); panel(); }
   else if(b.dataset.sl!==undefined){ st.supLay=+b.dataset.sl; super3d.highlight(st.supSel,st.supAxis,st.supLay); panel(); }
@@ -522,7 +543,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.a==='cagain'){ startContest(null); }
   else if(b.dataset.a==='cidle'){ const c2=st.contest; c2.on=false; c2.phase='idle'; c2.beat=null; render(); }
   else if(b.dataset.a==='ccopy'){ const inp=$('cShareIn'); if(inp) copyText(inp.value); }
-  else if(b.id==='langBtn'){ st.lang=st.lang==='fa'?'en':'fa'; localStorage.cw_lang=st.lang; applyLang(); render(false); }
+  else if(b.id==='langBtn'){ st.lang=st.lang==='fa'?'en':'fa'; localStorage.cw_lang=st.lang; applyLang(); wave3.setLang(st.lang); render(false); }
   else if(b.id==='themeBtn'){ st.theme=st.theme==='light'?'dark':'light'; localStorage.cw_theme=st.theme; applyTheme(); render(); }
 });
 
@@ -545,9 +566,11 @@ window.addEventListener('resize',()=>{ if(st.mode===8) xrd3d.draw($('xrdChart'),
 
 view.tick.push(now=>{
   if(st.mode!==8||!st.xrdAuto) return;
-  if(now-st.xrdLast<28) return;
+  const slow=!st.wave3d;
+  const iv=slow?2300:28, dth=slow?2:.32;
+  if(now-st.xrdLast<iv) return;
   st.xrdLast=now;
-  st.xrdTheta=Math.min(XRD_TMAX,st.xrdTheta+.32);
+  st.xrdTheta=Math.min(XRD_TMAX,st.xrdTheta+dth);
   if(st.xrdTheta>=XRD_TMAX-1e-6) st.xrdAuto=false;
   xrdStep();
 });

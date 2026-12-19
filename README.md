@@ -82,6 +82,42 @@ For `a = 3.6 Å` and `λ = 1.54 Å`, the first allowed reflections are:
 | BCC | `(110)`, `(200)`, `(211)` | 35.2°, 50.7°, 63.2° |
 | FCC | `(111)`, `(200)`, `(220)` | 43.5°, 50.7°, 74.5° |
 
+#### Live wave (2D numerical simulation)
+
+The XRD mode also has a **live wave** panel beside the analytic chart. It solves the 2D wave
+equation on the GPU with second-order finite differences:
+
+```
+u_next = 2u − u_prev + (c Δt/Δx)² · ∇²u ,   c Δt/Δx = 0.5 ≤ 1/√2
+```
+
+The state `(u, u_prev, ⟨u²⟩)` lives in two `RGBA16F` render targets ping-ponged by one fragment
+shader (512×512 on desktop, 256×256 on phones); an 8-bit encoded fallback is used when float
+render targets are unavailable. The crystal is seven planes spaced `d`, modelled as bands of lower
+wave speed (`κ = 1.015`) — regions of differing wave speed rather than hard circles. A plane wave
+enters from the left edge, a quadratic sponge on the top, right, bottom and the crystal part of the
+left edge absorbs outgoing waves, and a drive frequency compensated for the numerical dispersion
+keeps the wavelength equal to `λ` at the current angle. `λ/d` of each structure is set from its
+first allowed reflection (`d = a` for SC, `a/√2` for BCC, `a/√3` for FCC), so the guide lines are
+`2d sin θ = nλ` in the range 10°–65°.
+
+The detector is a phase-sensitive aperture perpendicular to the specular direction: it projects
+the complex analytic field `(u, u_prev)` onto the specular plane wave with a Tukey window, and a
+second aperture in the incident wave measures the incident amplitude. The chart shows
+`R = reflected / incident` (mirror-normalised), auto-scaled, with the current θ marker. Moving the
+θ slider, dragging the analytic chart or clicking a peak chip restarts the simulation from
+scratch.
+
+**This simulation is 2D and qualitative.** It is a single plane section, not a 3D powder pattern:
+only one family of planes per structure is modelled, with no multiplicity, Lorentz–polarisation
+factor or Debye–Waller attenuation, and the crystal is a weak 7-layer stack whose reflectivity is
+only a few percent. The n = 1 peak is broad and sits near 10–12° (the theoretical guide line is
+12.35°), and n = 2 appears as a weak bump near 24–26° (guide 25.33°); the exact heights and peak
+positions depend on the finite stack, the effective index of the layers and the grid resolution.
+Improving the accuracy of the simulated curve is a separate follow-up. Pause stops the stepping,
+Reset clears the collected points for the current structure, the mode button switches between `u`
+and `⟨u²⟩`, and the view toggle keeps the original 3D Bragg geometry reachable.
+
 ### Supercell
 
 A `3×3×3` block holds `27 × N` equivalent atoms — 27 (SC), 54 (BCC) or 108 (FCC). Atoms sitting on
@@ -150,6 +186,7 @@ app.js              state, modes, contest, challenge links
 scene.js            cells, atoms, Three.js scene and palette
 recip.js            reciprocal lattice and the BCC↔FCC proof
 xrd.js              diffraction physics, 2θ chart, Bragg geometry
+wave.js             live 2D wave-equation Bragg simulation and R(θ) chart
 super.js            3D supercell and cell coordinates
 stack.js            layer-stacking game
 fold.js             paper-net folding animation
