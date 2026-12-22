@@ -82,6 +82,11 @@ For `a = 3.6 Å` and `λ = 1.54 Å`, the first allowed reflections are:
 | BCC | `(110)`, `(200)`, `(211)` | 35.2°, 50.7°, 63.2° |
 | FCC | `(111)`, `(200)`, `(220)` | 43.5°, 50.7°, 74.5° |
 
+The **anode chips** (Cu Kα 1.54 Å, Co Kα 1.79 Å, Cr Kα 2.29 Å, Mo Kα 0.71 Å) choose the
+wavelength. Every peak, Bragg box, guide line and wave drive frequency is recomputed from `λ`:
+a shorter wavelength spreads the pattern to higher angles and brings more planes into the
+20°–130° window, so Mo Kα shows many more reflections than Cu Kα.
+
 #### Live wave (2D numerical simulation)
 
 The XRD mode also has a **live wave** panel beside the analytic chart. It solves the 2D wave
@@ -107,7 +112,12 @@ second aperture in the incident wave measures the incident amplitude. The chart 
 ratio of the specular (mirror) reflection amplitude to the incident wave amplitude, auto-scaled,
 with the current θ marker. Moving the
 θ slider, dragging the analytic chart or clicking a peak chip restarts the simulation from
-scratch.
+scratch; so does picking another anode, which also clears the collected points because they
+belong to the old wavelength. The beam-hit marker on the surface is draggable: dragging sideways
+on the live canvas moves the impact point along the surface and the virtual detector with it,
+without restarting or clearing the wave state: the displayed field stays as it is, only the
+detector aperture and the marker move (a plane wave is translation-invariant along the surface,
+to within the finite simulated patch); a plain click while paused resumes playing.
 
 **This simulation is 2D and qualitative.** It is a single plane section, not a 3D powder pattern:
 only one family of planes per structure is modelled, with no multiplicity, Lorentz–polarisation

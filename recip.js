@@ -1,4 +1,4 @@
-import { THREE, MAT, makeLabel, css, cellFrame } from './scene.js';
+import { THREE, MAT, makeLabel, css, cellFrame } from './scene.js?v=20261223';
 import { wsCell } from './ws.js';
 
 /* Reciprocal lattice in units of 2π/a.

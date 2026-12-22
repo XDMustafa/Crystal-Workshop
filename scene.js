@@ -1,6 +1,32 @@
 import * as THREE from './vendor/three.module.js';
 export { THREE };
-export const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* THREE.Color only parses hex/rgb/hsl, while the stylesheet uses the blog's
+   oklch tokens (and color-mix aliases). Resolve any CSS colour to rgb through
+   a 1x1 canvas, cached by value; modern browsers read oklch back as sRGB bytes. */
+let _rgbCv = null, _rgbCtx = null;
+const _rgbCache = new Map();
+export function toRgb(v){
+  if(!v) return v;
+  if(!/oklch|oklab|color-mix|color\(|lab\(|lch\(/i.test(v)) return v;
+  const hit = _rgbCache.get(v); if(hit) return hit;
+  let out = v;
+  try{
+    if(!_rgbCtx){
+      _rgbCv = document.createElement('canvas'); _rgbCv.width = _rgbCv.height = 1;
+      _rgbCtx = _rgbCv.getContext('2d', { willReadFrequently: true });
+    }
+    _rgbCtx.fillStyle = '#010203'; _rgbCtx.fillStyle = v;
+    if(_rgbCtx.fillStyle === '#010203') throw 0;
+    _rgbCtx.clearRect(0, 0, 1, 1); _rgbCtx.fillRect(0, 0, 1, 1);
+    const d = _rgbCtx.getImageData(0, 0, 1, 1).data;
+    out = d[3] === 255 ? `rgb(${d[0]},${d[1]},${d[2]})`
+      : d[3] === 0 ? 'rgba(0,0,0,0)'
+      : `rgba(${d[0]},${d[1]},${d[2]},${(d[3]/255).toFixed(3)})`;
+  }catch(_){}
+  _rgbCache.set(v, out);
+  return out;
+}
+export const css = n => toRgb(getComputedStyle(document.documentElement).getPropertyValue(n).trim());
 export function makeLabel(text, cssVar, pos, scale=.2){
   const cv=document.createElement('canvas'); cv.width=256; cv.height=128;
   const g=cv.getContext('2d'), col=css(cssVar)||'#000';
@@ -68,7 +94,7 @@ G.capZ=q; G.capX=q.clone().rotateY(-Math.PI/2); G.capY=q.clone().rotateX(Math.PI
 
 export const MAT = {};
 export function setPalette(css){
-  const c = n => new THREE.Color(css.getPropertyValue(n).trim());
+  const c = n => new THREE.Color(toRgb(css.getPropertyValue(n).trim()));
   for(const t of ['corner','face','body','w60','w120','la','lb','lc']){
     const col=c('--'+t);
     MAT[t] ??= new THREE.MeshStandardMaterial({roughness:.55,metalness:.05,side:THREE.DoubleSide});

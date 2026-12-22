@@ -1,6 +1,6 @@
-import { THREE, css } from './scene.js';
-import { T, num } from './i18n.js';
-import { XRD_A, XRD_LAM, XRD_TMIN, XRD_TMAX } from './xrd.js';
+import { THREE, css } from './scene.js?v=20261223';
+import { T, num } from './i18n.js?v=20261223';
+import { XRD_A, XRD_LAM, XRD_TMIN, XRD_TMAX } from './xrd.js?v=20261223';
 
 /* Live 2D wave-equation Bragg panel.
    Second-order finite differences on an N x N grid, ping-ponging between two
@@ -15,7 +15,7 @@ import { XRD_A, XRD_LAM, XRD_TMIN, XRD_TMAX } from './xrd.js';
 const D_FACTOR = { sc: 1, bcc: Math.SQRT1_2, fcc: 1 / Math.sqrt(3) };
 const CFL = 0.5, AMP = 0.4;
 const D_FRAC = 0.06, N_LAY = 7, Y_SURF = 0.42, R_LAYER = 0.125;
-const X_HIT = 0.35, R_DET = 0.50, AP_LEN = 0.10;
+const X_HIT = 0.35, HIT_MIN = 0.20, HIT_MAX = 0.42, R_DET = 0.50, AP_LEN = 0.10;
 const REF_X = 0.12, REF_Y = 0.75, REF_LEN = 0.08;
 const KAPPA = 1.015;
 const SPONGE_T = 0.07, SPONGE_NEP = 6.9;
@@ -24,8 +24,8 @@ const MAX_TAPS = 64;
 
 export const waveD = key => XRD_A * (D_FACTOR[key] ?? 1);
 
-export function waveGuides(key) {
-  const r = XRD_LAM / waveD(key), out = [];
+export function waveGuides(key, lam = XRD_LAM) {
+  const r = lam / waveD(key), out = [];
   for (let n = 1; n < 9; n++) {
     const s = n * r / 2;
     if (s >= 1) break;
@@ -142,7 +142,7 @@ const DISPLAY_FRAG = `
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D uState;
-uniform float uN, uMode, uEnc, uNormI, uDetLen;
+uniform float uN, uMode, uEnc, uNormI, uDetLen, uHit;
 uniform vec4 uGeom;      // ySurf, d, rLayer, nLay
 uniform vec2 uDet, uSpecDir, uSpecPerp;
 uniform vec3 cBlue, cWarm, cRed, cInk, cAccent, cGood;
@@ -183,6 +183,14 @@ void main(){
   }
   /* surface line */
   if (abs(p.y - (rTop + 0.8)) < 0.7) col = mix(col, cAccent, 0.55);
+
+  /* where the plane wave hits the surface: a draggable handle on the surface */
+  float mr = 0.014 * uN;
+  vec2 hq = p - vec2(uHit * uN, uGeom.x);
+  float h2 = dot(hq, hq);
+  if (h2 < mr * mr) col = mix(col, cAccent, 0.95);
+  else if (h2 < 4.0 * mr * mr) col = mix(col, cAccent, 0.5);
+  if (abs(hq.x) < 0.0035 * uN && hq.y > 1.5 * mr && hq.y < 3.6 * mr) col = mix(col, cAccent, 0.8);
 
   /* virtual detector bar in the specular direction */
   vec2 dv = p - uDet;
@@ -244,7 +252,7 @@ export function createWave() {
   let scene, cam, quad, clearMat, updMat, dispMat, detMat, detScene, detQuad, detRT, detBuf;
   let rt = [], cur = 0, N = 0, dpr = 1;
 
-  let key = 'bcc', theta = XRD_TMIN, lang = 'fa', active = false, playing = true, mode = 0;
+  let key = 'bcc', theta = XRD_TMIN, lam = XRD_LAM, hitX = X_HIT, lang = 'fa', active = false, playing = true, mode = 0;
   let raf = 0, running = false;
   let phase = 0, phaseStep = 0, steps = 0, settleSteps = 0, lastReadFrame = 0, frame = 0;
   let reading = null, readCount = 0, sampleSum = 0, sampleN = 0;
@@ -283,7 +291,7 @@ export function createWave() {
     });
     dispMat = mk(DISPLAY_FRAG, {
       uState: { value: null }, uN: { value: 256 }, uMode: { value: 0 }, uEnc: { value: floatRT ? 0 : 1 }, uNormI: { value: 0.02 },
-      uDetLen: { value: 1 }, uGeom: { value: new THREE.Vector4() },
+      uDetLen: { value: 1 }, uHit: { value: X_HIT }, uGeom: { value: new THREE.Vector4() },
       uDet: { value: new THREE.Vector2() }, uSpecDir: { value: new THREE.Vector2() }, uSpecPerp: { value: new THREE.Vector2() },
       cBlue: { value: new THREE.Vector3() }, cWarm: { value: new THREE.Vector3() }, cRed: { value: new THREE.Vector3() },
       cInk: { value: new THREE.Vector3() }, cAccent: { value: new THREE.Vector3() }, cGood: { value: new THREE.Vector3() },
@@ -302,7 +310,36 @@ export function createWave() {
       ro.observe(mainEl);
       if (cv.parentElement) ro.observe(cv.parentElement);
     }
-    if (cv) cv.addEventListener('pointerdown', () => { if (active && !playing) togglePlay(); });
+    if (cv) {
+      /* Drag on the wave: the beam-hit handle follows the pointer along the
+         surface and the virtual detector moves with it (no restart: a plane
+         wave is translation-invariant along the surface). A plain click while
+         paused still resumes playing. */
+      let down = false, moved = false, sx = 0;
+      const atPointer = e => {
+        const r = cv.getBoundingClientRect();
+        if (r.width) setHitX((e.clientX - r.left) / r.width);
+      };
+      cv.addEventListener('pointerdown', e => {
+        if (!active) return;
+        down = true; moved = false; sx = e.clientX;
+        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      cv.addEventListener('pointermove', e => {
+        if (!down || !active) return;
+        if (!moved) {
+          if (Math.abs(e.clientX - sx) < 4) return;
+          moved = true;
+        }
+        atPointer(e);
+      });
+      const end = () => {
+        if (down && !moved && active && !playing) togglePlay();
+        down = false;
+      };
+      cv.addEventListener('pointerup', end);
+      cv.addEventListener('pointercancel', end);
+    }
     inited = true;
     return true;
   }
@@ -337,9 +374,8 @@ export function createWave() {
   }
 
   function readPalette() {
-    const root = getComputedStyle(document.documentElement);
     const dark = document.documentElement.dataset.theme === 'dark';
-    const g = n => parseCol(root.getPropertyValue(n));
+    const g = n => parseCol(css(n));
     const paper = g('--paper'), ink = g('--ink'), accent = g('--accent'), good = g('--good');
     palette = {
       blue: dark ? [0.34, 0.48, 1.0] : [0.13, 0.29, 0.70],
@@ -366,29 +402,15 @@ export function createWave() {
     return { taps, wt };
   }
 
-  function restart() {
-    if (!inited) return;
-    N = pickN();
-    makeTargets();
-    const ySurf = Y_SURF * N, d = D_FRAC * N, rLayer = R_LAYER * d, xHit = X_HIT * N, rDet = R_DET * N;
+  /* The detector apertures depend only on the geometry: they are built on
+     restart and rebuilt when the beam hit point moves along the surface. */
+  function setupDetectors() {
+    if (!inited || !N) return;
+    const ySurf = Y_SURF * N, d = D_FRAC * N, xHit = hitX * N, rDet = R_DET * N;
     const th = theta * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
-    const lamRatio = XRD_LAM / (XRD_A * (D_FACTOR[key] ?? 1));
+    const lamRatio = lam / (XRD_A * (D_FACTOR[key] ?? 1));
     const lamPx = lamRatio * d;
     const k0 = 2 * Math.PI / lamPx;
-    /* drive frequency chosen so the numerical wavenumber at angle theta equals k0 */
-    phaseStep = 2 * Math.asin(Math.min(1, CFL * Math.hypot(Math.sin(k0 * c * 0.5), Math.sin(k0 * s * 0.5))));
-    phase = -Math.PI / 2;
-    steps = 0; settleSteps = Math.round(SETTLE_K * N) + 400;
-    sampleSum = 0; sampleN = 0; reading = null; readCount = 0;
-
-    /* static uniforms */
-    const spT = SPONGE_T * N, spDamp = SPONGE_NEP * 3 * CFL / spT;
-    const uu = updMat.uniforms;
-    uu.uTexel.value.set(1 / N, 1 / N); uu.uN.value = N;
-    uu.uCfl.value = CFL; uu.uKappa.value = KAPPA; uu.uSpongeT.value = spT; uu.uSpongeDamp.value = spDamp;
-    uu.uAlpha.value = 0.012; uu.uAmp.value = AMP; uu.uGateTop.value = N - 0.25 * spT; uu.uSrcOn.value = 1;
-    uu.uGeom.value.set(ySurf, d, rLayer, N_LAY);
-    uu.uKy.value = k0 * s; uu.uPhase.value = phase;
 
     /* detector taps */
     const detx = xHit + rDet * c, dety = ySurf + rDet * s;
@@ -431,15 +453,46 @@ export function createWave() {
       du.uTapS.value[i].set(a ? a[0] : 0, a ? a[1] : 0, a ? a[2] : 0, a ? a[3] : 0);
       du.uTapR.value[i].set(b ? b[0] : 0, b ? b[1] : 0, b ? b[2] : 0, b ? b[3] : 0);
     }
-    /* display uniforms */
+    /* display uniforms that follow the detector */
     const dd = dispMat.uniforms;
-    dd.uN.value = N; dd.uEnc.value = floatRT ? 0 : 1; dd.uGeom.value.set(ySurf, d, rLayer, N_LAY);
+    dd.uN.value = N; dd.uEnc.value = floatRT ? 0 : 1;
     dd.uDet.value.set(detx, dety); dd.uSpecDir.value.set(dirS[0], dirS[1]); dd.uSpecPerp.value.set(perpS[0], perpS[1]);
     dd.uDetLen.value = Math.max(6, lim);
+    dd.uHit.value = hitX;
+  }
+
+  function restart() {
+    if (!inited) return;
+    N = pickN();
+    makeTargets();
+    const ySurf = Y_SURF * N, d = D_FRAC * N, rLayer = R_LAYER * d;
+    const th = theta * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    const lamRatio = lam / (XRD_A * (D_FACTOR[key] ?? 1));
+    const lamPx = lamRatio * d;
+    const k0 = 2 * Math.PI / lamPx;
+    /* drive frequency chosen so the numerical wavenumber at angle theta equals k0 */
+    phaseStep = 2 * Math.asin(Math.min(1, CFL * Math.hypot(Math.sin(k0 * c * 0.5), Math.sin(k0 * s * 0.5))));
+    phase = -Math.PI / 2;
+    steps = 0; settleSteps = Math.round(SETTLE_K * N) + 400;
+    sampleSum = 0; sampleN = 0; reading = null; readCount = 0;
+
+    /* static uniforms */
+    const spT = SPONGE_T * N, spDamp = SPONGE_NEP * 3 * CFL / spT;
+    const uu = updMat.uniforms;
+    uu.uTexel.value.set(1 / N, 1 / N); uu.uN.value = N;
+    uu.uCfl.value = CFL; uu.uKappa.value = KAPPA; uu.uSpongeT.value = spT; uu.uSpongeDamp.value = spDamp;
+    uu.uAlpha.value = 0.012; uu.uAmp.value = AMP; uu.uGateTop.value = N - 0.25 * spT; uu.uSrcOn.value = 1;
+    uu.uGeom.value.set(ySurf, d, rLayer, N_LAY);
+    uu.uKy.value = k0 * s; uu.uPhase.value = phase;
+
+    /* display uniforms: geometry, palette, mode; the detector part is rebuilt below */
+    const dd = dispMat.uniforms;
+    dd.uGeom.value.set(ySurf, d, rLayer, N_LAY);
     readPalette();
     dd.cBlue.value.set(...palette.blue); dd.cWarm.value.set(...palette.warm); dd.cRed.value.set(...palette.red);
     dd.cInk.value.set(...palette.ink); dd.cAccent.value.set(...palette.accent); dd.cGood.value.set(...palette.good);
     dd.uMode.value = mode; dd.uNormI.value = 0.02;
+    setupDetectors();
 
     /* clear both targets (encoded zero when using 8-bit) */
     quad.material = clearMat;
@@ -538,9 +591,12 @@ export function createWave() {
   }
 
   /* ---------- public API ---------- */
-  function activate(k, th, lg) {
+  function activate(k, th, lg, lm) {
     if (!init()) return;
-    const changed = (k !== key) || Math.abs(th - theta) > 1e-6 || !active;
+    lm = lm ?? lam;
+    const lamChanged = Math.abs(lm - lam) > 1e-6;
+    const changed = (k !== key) || Math.abs(th - theta) > 1e-6 || lamChanged || !active;
+    if (lamChanged) { lam = lm; for (const m of Object.values(samples)) m.clear(); }
     key = k; theta = th; lang = lg || lang;
     active = true;
     if (changed) { restart(); }
@@ -555,6 +611,29 @@ export function createWave() {
     if (!active) { drawChart(); return; }
     if (ch) restart();
     else drawChart();
+  }
+
+  /* new anode wavelength: the drive frequency and the Bragg angles change, so
+     the collected R(theta) points belong to the old radiation and are cleared */
+  function setLam(lm) {
+    if (Math.abs(lm - lam) < 1e-6) return;
+    lam = lm;
+    for (const m of Object.values(samples)) m.clear();
+    if (!active) { drawChart(); updMsg(); return; }
+    if (!inited) return;
+    restart();
+  }
+
+  /* move where the beam hits the surface: only the detector aperture follows */
+  function setHitX(frac) {
+    const f = Math.max(HIT_MIN, Math.min(HIT_MAX, frac));
+    if (Math.abs(f - hitX) < 1e-4) return;
+    hitX = f;
+    if (!active || !inited) return;
+    setupDetectors();
+    reading = null; sampleN = 0;
+    drawChart(); updMsg();
+    renderDisplay();
   }
 
   function setLang(lg) { lang = lg || lang; labels(); drawChart(); updMsg(); }
@@ -594,6 +673,7 @@ export function createWave() {
     set('wMode', mode ? x.waveModeU : x.waveModeI);
     set('w3dBtn', x.wave3d);
     set('wReset', x.waveReset);
+    if (cv) { cv.title = x.waveDrag; cv.setAttribute('aria-label', x.waveDrag); }
   }
 
   /* ---------- small R(theta) chart ---------- */
@@ -637,7 +717,7 @@ export function createWave() {
     g.beginPath(); g.moveTo(lm, tm); g.lineTo(lm, tm + h); g.lineTo(lm + w, tm + h); g.stroke();
     /* theoretical Bragg guide lines */
     g.save(); g.setLineDash([3, 3]); g.lineWidth = 1.2; g.strokeStyle = good;
-    for (const gd of waveGuides(key)) {
+    for (const gd of waveGuides(key, lam)) {
       const px = xOf(gd.th); g.beginPath(); g.moveTo(px, tm); g.lineTo(px, tm + h); g.stroke();
       if (small && gd.n > 2) continue;
       g.fillStyle = good; g.font = '700 ' + (small ? 8.5 : 10) + 'px Avenir Next, Helvetica, sans-serif';
@@ -689,11 +769,11 @@ export function createWave() {
     else {
       txt = x.waveRead(num(lang, theta, 1), num(lang, reading, 3));
       let near = null;
-      for (const gd of waveGuides(key)) if (Math.abs(gd.th - theta) < 1.6) near = gd.n;
+      for (const gd of waveGuides(key, lam)) if (Math.abs(gd.th - theta) < 1.6) near = gd.n;
       if (near) txt += ' · ' + x.waveGuideHit(near);
     }
     if (txt !== lastMsg) { lastMsg = txt; el.textContent = txt; }
   }
 
-  return { activate, deactivate, setTheta, setLang, refresh, labels, togglePlay, reset, toggleMode, setPlaying: p => { playing = !!p; labels(); if (playing) renderLoop(); else stopLoop(); } };
+  return { activate, deactivate, setTheta, setLam, setHitX, setLang, refresh, labels, togglePlay, reset, toggleMode, setPlaying: p => { playing = !!p; labels(); if (playing) renderLoop(); else stopLoop(); } };
 }

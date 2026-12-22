@@ -1,4 +1,4 @@
-import { THREE, S, MAT } from './scene.js';
+import { THREE, S, MAT, css } from './scene.js?v=20261223';
 
 /* Real-space 3×3×3 conventional supercell, centered at the origin.
    Atoms on cell boundaries are shared, so the drawn count is bigger than 27 × atoms per cell. */
@@ -33,7 +33,6 @@ export function createSuper(view){
   const geo=new THREE.SphereGeometry(.13,14,10);
   const planeGeo=new THREE.PlaneGeometry(3.3,3.3);
   const layerC=lay=>lay-2; /* layers 1,2,3 → cell centers −1,0,1 */
-  const cssVal=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
   function inLayer(a,axis,lay){
     if(!lay) return true;
@@ -55,7 +54,7 @@ export function createSuper(view){
       const m=new THREE.Mesh(geo,MAT[a.type+'Dim']);
       m.position.copy(a.pos); m.userData={atom:a}; root.add(m); atoms.push(m);
     });
-    const pmat=new THREE.MeshBasicMaterial({color:new THREE.Color(cssVal('--accent')),transparent:true,opacity:.08,side:THREE.DoubleSide,depthWrite:false});
+    const pmat=new THREE.MeshBasicMaterial({color:new THREE.Color(css('--accent')),transparent:true,opacity:.08,side:THREE.DoubleSide,depthWrite:false});
     plane=new THREE.Mesh(planeGeo,pmat);
     plane.visible=false; root.add(plane);
     view.root.add(root);

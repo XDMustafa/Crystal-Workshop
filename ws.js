@@ -1,4 +1,4 @@
-import { THREE } from './scene.js';
+import { THREE } from './scene.js?v=20261223';
 
 export function wsCell(key,color){
   const g=new THREE.Group();

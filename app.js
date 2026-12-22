@@ -1,12 +1,12 @@
-import { THREE, S, FRAC, setPalette, makePiece, place, cellFrame, latticePoints, createView, MAT, css } from './scene.js';
-import { T, num } from './i18n.js';
+import { THREE, S, FRAC, setPalette, makePiece, place, cellFrame, latticePoints, createView, MAT, css } from './scene.js?v=20261223';
+import { T, num } from './i18n.js?v=20261223';
 import { createStack, classify } from './stack.js';
 import { createFoldAnim } from './fold.js';
 import { wsCell, WS_INFO, BZ_INFO } from './ws.js';
 import { createRecip, RCP_BASIS, RCP_INFO, RCP_EDGE } from './recip.js';
-import { createXrd, xrdPeaks, xrdActive, xrdThetaAt, XRD_TMIN, XRD_TMAX, XRD_A, XRD_LAM } from './xrd.js';
+import { createXrd, xrdPeaks, xrdActive, xrdThetaAt, XRD_TMIN, XRD_TMAX, XRD_A, XRD_LAM, XRD_ANODES } from './xrd.js?v=20261223';
 import { createSuper, superStats } from './super.js';
-import { createWave } from './wave.js?v=20261219';
+import { createWave } from './wave.js?v=20261223';
 
 const $=id=>document.getElementById(id);
 const KEYS=['sc','bcc','fcc','hcp'], per=f=>Object.fromEntries(KEYS.map(k=>[k,f()]));
@@ -15,7 +15,7 @@ const noHcpMode=m=>m>=5&&m!==10;
 const st={ lang:localStorage.cw_lang||'fa', theme:localStorage.cw_theme||'light', key:'bcc', mode:0, piece:null,
   placed:per(()=>new Set()), miss:per(()=>0), r:.2, ans:per(()=>({})), nbSel:null, foldT:0,
   rcpCmp:false, rcpBZ:false, rcpSel:null,
-  xrdTheta:XRD_TMIN, xrdSeen:new Set(), xrdAuto:false, xrdLast:0, wave3d:false,
+  xrdTheta:XRD_TMIN, xrdLam:XRD_LAM, xrdSeen:new Set(), xrdAuto:false, xrdLast:0, wave3d:false,
   supAxis:'y', supLay:0, supSel:null,
   contest:{ on:false, phase:'idle', endAt:0, left:CMAX, score:0, build:0, quiz:0, bonus:0, misses:0, used:0, target:null, beat:null } };
 const TRAY={sc:['corner','face','body'],bcc:['corner','face','body'],fcc:['corner','face','body'],hcp:['w60','w120','corner','body']};
@@ -65,8 +65,8 @@ function scene3d(){
   if(st.mode===5){ fold.mount(st.key); fold.update(st.foldT); return; }
   if(st.mode===7){ recip3d.mount(st); return; }
   if(st.mode===8){
-    if(waveOn) wave3.activate(st.key, st.xrdTheta, st.lang);
-    xrd3d.mount(st.key, st.xrdTheta, xrdActive(st.key, st.xrdTheta));
+    if(waveOn) wave3.activate(st.key, st.xrdTheta, st.lang, st.xrdLam);
+    xrd3d.mount(st.key, st.xrdTheta, xrdActive(st.key, st.xrdTheta, st.xrdLam));
     return;
   }
   if(st.mode===9){ super3d.mount(st); return; }
@@ -168,8 +168,8 @@ function rebuildScene(){ const o={...view.orb}; scene3d(); view.orb.th=o.th; vie
 function resetXrd(){ st.xrdTheta=XRD_TMIN; st.xrdSeen.clear(); st.xrdAuto=false; st.xrdLast=0; }
 function xrdStep(){
   const two=2*st.xrdTheta;
-  for(const p of xrdPeaks(st.key)) if(p.two<=two+.4) st.xrdSeen.add(p.id);
-  const a=xrdActive(st.key,st.xrdTheta);
+  for(const p of xrdPeaks(st.key,st.xrdLam)) if(p.two<=two+.4) st.xrdSeen.add(p.id);
+  const a=xrdActive(st.key,st.xrdTheta,st.xrdLam);
   xrd3d.update(st.xrdTheta,a);
   updXrdUI(a);
   wave3.setTheta(st.xrdTheta);
@@ -177,16 +177,16 @@ function xrdStep(){
 function toggleXrdAuto(){
   if(st.xrdTheta>=XRD_TMAX-1e-6){ st.xrdTheta=XRD_TMIN; st.xrdSeen.clear(); }
   st.xrdAuto=!st.xrdAuto;
-  const a=xrdActive(st.key,st.xrdTheta);
+  const a=xrdActive(st.key,st.xrdTheta,st.xrdLam);
   xrd3d.update(st.xrdTheta,a);
   updXrdUI(a);
   wave3.setTheta(st.xrdTheta);
 }
 function updXrdUI(a){
   if(st.mode!==8) return;
-  const x=t(), key=st.key, th=st.xrdTheta, two=2*th, ps=xrdPeaks(key);
+  const x=t(), key=st.key, th=st.xrdTheta, two=2*th, lam=st.xrdLam, ps=xrdPeaks(key,lam);
   const seen=ps.filter(p=>st.xrdSeen.has(p.id));
-  const a2=a||xrdActive(key,th);
+  const a2=a||xrdActive(key,th,lam);
   const set=(id,v)=>{ const el=$(id); if(el) el.textContent=v; };
   set('xThVal',n(th,2)); set('xTwoVal',n(two,1));
   set('xSeenN',n(seen.length,0)+'/'+n(ps.length,0));
@@ -197,8 +197,8 @@ function updXrdUI(a){
     box.className='bragg '+(a2.ok?'ok':'');
     box.innerHTML=`<div class="brHead"><span>${x.xrdBragg}</span><b>${hkl}</b></div>
       <div class="brEq">${M(`2${B}times ${n(p.d,3)}${B}times${B}sin(${n(th,1)}^${B}circ)=${n(a2.lhs,3)}`)} Å</div>
-      <div class="brEq">${M(`n${B}lambda=1${B}times ${n(XRD_LAM,3)}=${n(XRD_LAM,3)}`)} Å</div>
-      <div class="brState">${a2.ok? x.xrdOk : x.xrdOff(n(Math.abs(a2.lhs-XRD_LAM),3))}</div>
+      <div class="brEq">${M(`n${B}lambda=1${B}times ${n(lam,3)}=${n(lam,3)}`)} Å</div>
+      <div class="brState">${a2.ok? x.xrdOk : x.xrdOff(n(Math.abs(a2.lhs-lam),3))}</div>
       <div class="meta">${x.xrdRel}: ${n(Math.round(p.rel*100),0)}% · 2θ₀ = ${n(p.two,1)}°</div>`;
   }
   renderMath(box);
@@ -212,11 +212,11 @@ function updXrdUI(a){
   const hud=$('xrdHud');
   if(hud&&a2){
     const p=a2.peak, hkl=M(`(${p.h},${p.k},${p.l})`);
-    hud.innerHTML=`<div class="hudEq" dir="ltr">${M(`2d${B}sin${B}theta=${n(a2.lhs,3)}`)} Å ${M(B+'rightarrow')} ${M(`n${B}lambda=${n(XRD_LAM,3)}`)} Å</div>
+    hud.innerHTML=`<div class="hudEq" dir="ltr">${M(`2d${B}sin${B}theta=${n(a2.lhs,3)}`)} Å ${M(B+'rightarrow')} ${M(`n${B}lambda=${n(lam,3)}`)} Å</div>
       <div class="hudState ${a2.ok?'ok':''}">${a2.ok? x.xrdHudOk(hkl) : x.xrdHudOff(hkl)}</div>`;
   }
   renderMath(hud);
-  const cv=$('xrdChart'); if(cv) xrd3d.draw(cv,key,st.lang,th,a2,st.xrdSeen);
+  const cv=$('xrdChart'); if(cv) xrd3d.draw(cv,key,st.lang,th,a2,st.xrdSeen,lam);
 }
 
 /* ---------- contest ---------- */
@@ -400,9 +400,11 @@ function panel(){
         :`<p class="meta">${x.rcpSelHint}</p>`}
       <div class="note" style="margin-top:14px">${x.rcpEdgesNote}</div>`;
   } else if(st.mode===8){
+    const anode=(XRD_ANODES.find(z=>z.lam===st.xrdLam)||XRD_ANODES[0]).name;
     c.innerHTML=`<h2>${x.xrdH}</h2><p class="lede">${x.xrdL}</p>
       <div class="stat"><span>${x.xrdThetaLbl}</span><strong class="readout">${M(B+'theta')} = <span id="xThVal"></span>° · ${M('2'+B+'theta')} = <span id="xTwoVal"></span>°</strong></div>
       <input type="range" id="xTh" min="${XRD_TMIN}" max="${XRD_TMAX}" step="0.25" value="${st.xrdTheta}">
+      <div class="segRow"><span>${x.xrdFilter}</span><div class="chips">${XRD_ANODES.map(z=>`<button class="mini ${st.xrdLam===z.lam?'on':''}" data-a="xlam" data-v="${z.lam}" title="${x.xrdLamTip(z)}">${z.name}</button>`).join('')}</div></div>
       <div class="bragg" id="xBrag"></div>
       <div class="stat"><span>${x.xrdSeenLbl}</span><strong id="xSeenN"></strong></div>
       <div class="xlist" id="xList"></div>
@@ -411,10 +413,10 @@ function panel(){
         <button class="mini ${!st.wave3d?'on':''}" data-a="w3d" data-v="0">${x.waveLive}</button>
         <button class="mini ${st.wave3d?'on':''}" data-a="w3d" data-v="1">${x.wave3d}</button></div></div>
       <div class="note" style="margin-top:10px">${x.waveNote}</div>
-      <div class="note" style="margin-top:14px">${x.xrdNote(n(XRD_A,2),n(XRD_LAM,2))}</div>
+      <div class="note" style="margin-top:14px">${x.xrdNote(n(XRD_A,2),n(st.xrdLam,2),anode)}</div>
       <p class="meta">${x.xrdPick}</p>`;
     $('xTh').oninput=e=>{ st.xrdTheta=+e.target.value; st.xrdAuto=false; xrdStep(); };
-    updXrdUI(xrdActive(st.key,st.xrdTheta));
+    updXrdUI(xrdActive(st.key,st.xrdTheta,st.xrdLam));
   } else if(st.mode===9){
     const stats=superStats(st.key), sel=st.supSel;
     const chosen=sel?((x.pieces[sel.type]&&x.pieces[sel.type][0])||sel.type):'';
@@ -537,12 +539,20 @@ document.addEventListener('click',e=>{
   else if(b.dataset.a==='rcpBZ'){ st.rcpBZ=!st.rcpBZ; rebuildScene(); panel(); }
   else if(b.dataset.a==='rcpSwap'){ const p=RCP_INFO[st.key].partner; if(p!==st.key){ st.key=p; st.rcpSel=null; st.piece=null; render(); } }
   else if(b.dataset.a==='xauto'){ toggleXrdAuto(); }
+  else if(b.dataset.a==='xlam'){
+    const lm=+b.dataset.v;
+    if(lm===st.xrdLam) return;
+    st.xrdLam=lm; st.xrdAuto=false; st.xrdSeen.clear();
+    wave3.setLam(lm);
+    xrdStep();
+    panel();
+  }
   else if(b.dataset.a==='xreset'){ resetXrd(); wave3.setTheta(st.xrdTheta,true); render(); }
   else if(b.dataset.a==='wplay'){ wave3.togglePlay(); }
   else if(b.dataset.a==='wreset'){ wave3.reset(); }
   else if(b.dataset.a==='wmode'){ wave3.toggleMode(); }
   else if(b.dataset.a==='w3d'){ st.wave3d=b.dataset.v==='1'; render(); }
-  else if(b.dataset.xp!==undefined){ const p=xrdPeaks(st.key).find(z=>z.id===b.dataset.xp); if(p){ st.xrdTheta=Math.min(XRD_TMAX,Math.max(XRD_TMIN,p.th)); st.xrdAuto=false; xrdStep(); } }
+  else if(b.dataset.xp!==undefined){ const p=xrdPeaks(st.key,st.xrdLam).find(z=>z.id===b.dataset.xp); if(p){ st.xrdTheta=Math.min(XRD_TMAX,Math.max(XRD_TMIN,p.th)); st.xrdAuto=false; xrdStep(); } }
   else if(b.dataset.sa!==undefined){ st.supAxis=b.dataset.sa; super3d.highlight(st.supSel,st.supAxis,st.supLay); panel(); }
   else if(b.dataset.sl!==undefined){ st.supLay=+b.dataset.sl; super3d.highlight(st.supSel,st.supAxis,st.supLay); panel(); }
   else if(b.dataset.a==='cstart'){ startContest(st.contest.target); }
@@ -569,7 +579,7 @@ xc.addEventListener('pointermove',e=>{
 });
 const xend=()=>{ xdrag=false; };
 xc.addEventListener('pointerup',xend); xc.addEventListener('pointercancel',xend);
-window.addEventListener('resize',()=>{ if(st.mode===8) xrd3d.draw($('xrdChart'),st.key,st.lang,st.xrdTheta,xrdActive(st.key,st.xrdTheta),st.xrdSeen); });
+window.addEventListener('resize',()=>{ if(st.mode===8) xrd3d.draw($('xrdChart'),st.key,st.lang,st.xrdTheta,xrdActive(st.key,st.xrdTheta,st.xrdLam),st.xrdSeen,st.xrdLam); });
 
 view.tick.push(now=>{
   if(st.mode!==8||!st.xrdAuto) return;

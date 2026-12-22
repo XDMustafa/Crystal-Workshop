@@ -1,8 +1,14 @@
-import { THREE, makeLabel, css } from './scene.js';
-import { T, num } from './i18n.js';
+import { THREE, makeLabel, css } from './scene.js?v=20261223';
+import { T, num } from './i18n.js?v=20261223';
 
-/* Cu Kα radiation on a cubic cell with a = 3.6 Å */
+/* XRD on a cubic cell with a = 3.6 Å; Cu Kα is the default anode */
 export const XRD_A=3.6, XRD_LAM=1.54, XRD_TMIN=10, XRD_TMAX=65, XRD_TWO_MIN=20, XRD_TWO_MAX=130;
+export const XRD_ANODES=[
+  {k:'cu',name:'Cu Kα',lam:1.54},
+  {k:'co',name:'Co Kα',lam:1.79},
+  {k:'cr',name:'Cr Kα',lam:2.29},
+  {k:'mo',name:'Mo Kα',lam:0.71},
+];
 const PK={};
 const allowed=(key,h,k,l)=>{
   if(key==='bcc') return (h+k+l)%2===0;
@@ -10,13 +16,16 @@ const allowed=(key,h,k,l)=>{
   return true;
 };
 
-export function xrdPeaks(key){
-  if(PK[key]) return PK[key];
+export function xrdPeaks(key,lam=XRD_LAM){
+  const ck=key+'@'+lam;
+  if(PK[ck]) return PK[ck];
   const fam=new Map();
-  for(let h=0;h<=6;h++)for(let k=0;k<=h;k++)for(let l=0;l<=k;l++){
+  /* enough indices for the shortest wavelength (Mo Kα reaches n = 10) */
+  const hmax=Math.min(12,Math.ceil(2*XRD_A/lam));
+  for(let h=0;h<=hmax;h++)for(let k=0;k<=h;k++)for(let l=0;l<=k;l++){
     if(h===0&&k===0&&l===0) continue;
     if(!allowed(key,h,k,l)) continue;
-    const n=h*h+k*k+l*l, sn=Math.sqrt(n), s=sn*XRD_LAM/(2*XRD_A);
+    const n=h*h+k*k+l*l, sn=Math.sqrt(n), s=sn*lam/(2*XRD_A);
     if(s>=1) continue;
     const th=Math.asin(s)*180/Math.PI, two=2*th;
     if(two>XRD_TWO_MAX+1e-6) continue;
@@ -38,14 +47,14 @@ export function xrdPeaks(key){
   });
   arr.forEach(p=>{ p.rel=p.I/mx; });
   arr.sort((a,b)=>a.two-b.two);
-  return PK[key]=arr;
+  return PK[ck]=arr;
 }
 
-export function xrdActive(key,theta){
-  const ps=xrdPeaks(key); if(!ps.length) return null;
+export function xrdActive(key,theta,lam=XRD_LAM){
+  const ps=xrdPeaks(key,lam); if(!ps.length) return null;
   const two=2*theta; let pk=ps[0], best=1e9;
   for(const p of ps){ const d=Math.abs(p.two-two); if(d<best){ best=d; pk=p; } }
-  const lhs=2*pk.d*Math.sin(theta*Math.PI/180), diff=lhs-XRD_LAM;
+  const lhs=2*pk.d*Math.sin(theta*Math.PI/180), diff=lhs-lam;
   return {peak:pk,lhs,diff,ok:Math.abs(diff)<.03,two};
 }
 
@@ -147,7 +156,7 @@ export function createXrd(view){
     dashLine.computeLineDistances();
   }
 
-  function draw(canvas,key,lang,theta,active,seen){
+  function draw(canvas,key,lang,theta,active,seen,lam=XRD_LAM){
     if(!canvas) return;
     const W=canvas.clientWidth, H=canvas.clientHeight; if(!W||!H) return;
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -172,7 +181,7 @@ export function createXrd(view){
     }
     g.strokeStyle=ink2; g.lineWidth=1.3;
     g.beginPath(); g.moveTo(lm,tm); g.lineTo(lm,tm+h); g.lineTo(lm+w,tm+h); g.stroke();
-    const ps=xrdPeaks(key), vis=ps.filter(p=>seen.has(p.id)), cur2=2*theta;
+    const ps=xrdPeaks(key,lam), vis=ps.filter(p=>seen.has(p.id)), cur2=2*theta;
     if(!vis.length){
       g.fillStyle=ink2; g.textAlign='center'; g.textBaseline='middle';
       const fs=W<520?11:13;
