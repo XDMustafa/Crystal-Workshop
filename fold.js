@@ -1,4 +1,4 @@
-import { THREE } from './scene.js?v=20261223';
+import { THREE } from './scene.js?v=20261225';
 const PI=Math.PI,V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 function ease(t){return t<.5?2*t*t:1-(-2*t+2)**2/2}
 

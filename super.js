@@ -1,4 +1,4 @@
-import { THREE, S, MAT, css } from './scene.js?v=20261223';
+import { THREE, S, MAT, css } from './scene.js?v=20261225';
 
 /* Real-space 3×3×3 conventional supercell, centered at the origin.
    Atoms on cell boundaries are shared, so the drawn count is bigger than 27 × atoms per cell. */

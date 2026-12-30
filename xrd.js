@@ -1,5 +1,5 @@
-import { THREE, makeLabel, css } from './scene.js?v=20261223';
-import { T, num } from './i18n.js?v=20261223';
+import { THREE, makeLabel, css } from './scene.js?v=20261225';
+import { T, num } from './i18n.js?v=20261225';
 
 /* XRD on a cubic cell with a = 3.6 Å; Cu Kα is the default anode */
 export const XRD_A=3.6, XRD_LAM=1.54, XRD_TMIN=10, XRD_TMAX=65, XRD_TWO_MIN=20, XRD_TWO_MAX=130;
@@ -86,7 +86,7 @@ export function createXrd(view){
     root=new THREE.Group();
     /* The chart covers the lower part of the canvas, and the readout card the top,
        so the slab is lifted to sit in the band between them. */
-    root.position.y=window.innerWidth<860?-1.15:1.0;
+    root.position.y=window.innerWidth<860?.7:1.0;
     const slab=new THREE.Group(); root.add(slab);
     layers=[]; arrows=[]; curId='';
     const ac=css('--accent');
@@ -165,6 +165,7 @@ export function createXrd(view){
     }
     const g=canvas.getContext('2d');
     g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+    g.direction='ltr'; /* the canvas would otherwise inherit the page's RTL direction */
     const ink2=css('--ink-2'), ln=css('--line'), accent=css('--accent'), good=css('--good');
     const {lm,rm,tm,bm}=margins(W), w=W-lm-rm, h=H-tm-bm;
     const xOf=two=>lm+(two-XRD_TWO_MIN)/(XRD_TWO_MAX-XRD_TWO_MIN)*w;
@@ -197,7 +198,9 @@ export function createXrd(view){
       }
       if(line) lines.push(line);
       const lh=fs*1.45, y0=tm+h/2-(lines.length-1)*lh/2;
+      g.direction=lang==='fa'?'rtl':'ltr';
       lines.forEach((ln,i)=>g.fillText(ln,lm+w/2,y0+i*lh));
+      g.direction='ltr';
     } else {
       let maxI=0; const N=Math.max(160,Math.round(w)), pts=[], sig=.55;
       for(let i=0;i<=N;i++){

@@ -1,5 +1,5 @@
-import { THREE, MAT, makeLabel, css, cellFrame } from './scene.js?v=20261223';
-import { wsCell } from './ws.js';
+import { THREE, MAT, makeLabel, css, cellFrame } from './scene.js?v=20261225';
+import { wsCell } from './ws.js?v=20261225';
 
 /* Reciprocal lattice in units of 2π/a.
    SC  → integer triples (SC, edge 1)

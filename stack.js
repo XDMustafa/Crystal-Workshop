@@ -1,4 +1,4 @@
-import { THREE, MAT } from './scene.js?v=20261223';
+import { THREE, MAT } from './scene.js?v=20261225';
 
 /* close-packed layers: hexagonal lattice in the xz plane, sphere radius 1/2 */
 const H=Math.sqrt(2/3), R3=Math.sqrt(3);

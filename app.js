@@ -1,22 +1,24 @@
-import { THREE, S, FRAC, setPalette, makePiece, place, cellFrame, latticePoints, createView, MAT, css } from './scene.js?v=20261223';
-import { T, num } from './i18n.js?v=20261223';
-import { createStack, classify } from './stack.js';
-import { createFoldAnim } from './fold.js';
-import { wsCell, WS_INFO, BZ_INFO } from './ws.js';
-import { createRecip, RCP_BASIS, RCP_INFO, RCP_EDGE } from './recip.js';
-import { createXrd, xrdPeaks, xrdActive, xrdThetaAt, XRD_TMIN, XRD_TMAX, XRD_A, XRD_LAM, XRD_ANODES } from './xrd.js?v=20261223';
-import { createSuper, superStats } from './super.js';
-import { createWave } from './wave.js?v=20261223';
+import { THREE, S, FRAC, setPalette, makePiece, place, cellFrame, latticePoints, createView, MAT, css } from './scene.js?v=20261225';
+import { T, num } from './i18n.js?v=20261225';
+import { createStack, classify } from './stack.js?v=20261225';
+import { createFoldAnim } from './fold.js?v=20261225';
+import { wsCell, WS_INFO, BZ_INFO } from './ws.js?v=20261225';
+import { createRecip, RCP_BASIS, RCP_INFO, RCP_EDGE } from './recip.js?v=20261225';
+import { createXrd, xrdPeaks, xrdActive, xrdThetaAt, XRD_TMIN, XRD_TMAX, XRD_A, XRD_LAM, XRD_ANODES } from './xrd.js?v=20261225';
+import { createSuper, superStats } from './super.js?v=20261225';
+import { createWave } from './wave.js?v=20261225';
+import { createPhonon, phononModel, phononPick, phononSample, drawPhChart } from './phonon.js?v=20261225';
 
 const $=id=>document.getElementById(id);
 const KEYS=['sc','bcc','fcc','hcp'], per=f=>Object.fromEntries(KEYS.map(k=>[k,f()]));
 const CMAX=120;
-const noHcpMode=m=>m>=5&&m!==10;
+const noHcpMode=m=>(m>=5&&m!==10)||m===11;
+const PH_START={ x:0.16, b:0, amp:0.07, playing:true };
 const st={ lang:localStorage.cw_lang||'fa', theme:localStorage.cw_theme||'light', key:'bcc', mode:0, piece:null,
   placed:per(()=>new Set()), miss:per(()=>0), r:.2, ans:per(()=>({})), nbSel:null, foldT:0,
   rcpCmp:false, rcpBZ:false, rcpSel:null,
   xrdTheta:XRD_TMIN, xrdLam:XRD_LAM, xrdSeen:new Set(), xrdAuto:false, xrdLast:0, wave3d:false,
-  supAxis:'y', supLay:0, supSel:null,
+  supAxis:'y', supLay:0, supSel:null, ph:{ ...PH_START },
   contest:{ on:false, phase:'idle', endAt:0, left:CMAX, score:0, build:0, quiz:0, bonus:0, misses:0, used:0, target:null, beat:null } };
 const TRAY={sc:['corner','face','body'],bcc:['corner','face','body'],fcc:['corner','face','body'],hcp:['w60','w120','corner','body']};
 const QUIZ_OPTS=[[4,6,8,12],[1,2,4,8],['a','√3·a/2','a/√2','2a'],['52%','68%','74%','90%']];
@@ -37,6 +39,83 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g
 const quizRight=key=>{ const s=S[key]; return [s.CN,s.N,s.nnS,Math.round(s.pf*100)+'%']; };
 const isRight=(key,qi,o)=>o==quizRight(key)[qi];
 
+/* ---------- floating corner UI ---------- */
+const ui={ menu:false, panel:false, chart:false, tab:'wave' };
+const isNarrow=()=>window.innerWidth<860;
+const PANEL_FIRST=new Set([0,2,3,4,5,6,7,9,10]);
+const hasChart=m=>m===8||m===11;
+function chartTitle(){
+  const x=t();
+  return st.mode===11 ? x.chartTitlePh : (st.mode===8 && !st.wave3d) ? x.chartTitleWave : x.chartTitleXrd;
+}
+function syncCharts(){
+  const live=st.mode===8&&!st.wave3d;
+  $('xrdChart').classList.toggle('show', st.mode===8 && (st.wave3d || ui.tab!=='wave'));
+  $('waveChart').classList.toggle('show', live && ui.tab==='wave');
+  $('phChart').classList.toggle('show', st.mode===11);
+}
+function syncUI(){
+  if(!hasChart(st.mode)) ui.chart=false;
+  $('navMenu').hidden=!ui.menu;
+  $('panel').hidden=!ui.panel;
+  $('chartSheet').hidden=!ui.chart;
+  $('menuBtn').setAttribute('aria-expanded', String(ui.menu));
+  $('panelBtn').setAttribute('aria-expanded', String(ui.panel));
+  $('chartBtn').setAttribute('aria-expanded', String(ui.chart));
+  $('chartBtn').hidden=!hasChart(st.mode);
+  const x=t(), live=st.mode===8&&!st.wave3d;
+  const showTabs=st.mode===8&&!st.wave3d;
+  $('panelLbl').textContent=`${n(st.mode+1,0)} · ${x.modes[st.mode]}`;
+  $('chartLbl').textContent=chartTitle();
+  $('chartTitle').textContent=st.mode===11 ? x.chartTitlePh : x.tabXrd;
+  $('chartTabs').hidden=!showTabs;
+  $('chartTitle').hidden=showTabs;
+  $('waveBtns').hidden=!live;
+  $('waveMsg').hidden=!live;
+  $('tabXrd').textContent=x.tabXrd; $('tabWave').textContent=x.tabWave;
+  $('tabXrd').classList.toggle('on', ui.tab!=='wave');
+  $('tabWave').classList.toggle('on', ui.tab==='wave');
+  $('panelBtn').title=x.controlsLbl;
+  $('panelBtn').setAttribute('aria-label', `${x.controlsLbl}: ${x.modes[st.mode]}`);
+  $('menuBtn').setAttribute('aria-label', x.menuLbl);
+  $('chartBtn').title=chartTitle();
+  document.body.classList.toggle('nohint', st.mode===8||st.mode===11);
+  syncCharts();
+  /* keep the 2D wave square clear of the sheets on phones; on desktop it stays
+     full-size behind the glass layers so the scene blurs under them */
+  let ds=0, de=0, db=0, dockS=0, dockE=0, dockB=0;
+  if(isNarrow()){
+    if(ui.chart) db=Math.round(innerHeight-$('chartSheet').getBoundingClientRect().top+6);
+    if(ui.panel) db=Math.max(db, Math.round(innerHeight-$('panel').getBoundingClientRect().top+6));
+    dockB=db;
+  } else {
+    if(ui.chart) de=Math.round($('chartSheet').getBoundingClientRect().width+14);
+    if(ui.panel) ds=Math.round($('panel').getBoundingClientRect().width+14);
+  }
+  const dk=ds+','+de+','+db+','+document.documentElement.dir;
+  if(syncUI._dock!==dk){
+    syncUI._dock=dk;
+    const stl=document.documentElement.style;
+    const dir=document.documentElement.dir==='rtl'?-1:1;
+    stl.setProperty('--dock-start', dockS+'px');
+    stl.setProperty('--dock-end', dockE+'px');
+    stl.setProperty('--dock-bottom', dockB+'px');
+    /* centre the 3D scene in the area the open sheets leave free */
+    stl.setProperty('--shift-x', ((dir*(ds-de))/2)+'px');
+    stl.setProperty('--shift-y', (-db/2)+'px');
+    if(st.mode===8 && !st.wave3d) wave3.refresh();
+  }
+}
+function redrawCharts(){
+  if(!ui.chart) return;
+  if(st.mode===8){
+    updXrdUI(xrdActive(st.key,st.xrdTheta,st.xrdLam));
+    if(!st.wave3d) wave3.refresh();
+  } else if(st.mode===11){
+    updPhUI();
+  }
+}
+
 /* ---------- 3D ---------- */
 const view=createView($('c'),onClick);
 const stack=createStack(view);
@@ -45,17 +124,17 @@ const recip3d=createRecip(view);
 const xrd3d=createXrd(view);
 const super3d=createSuper(view);
 const wave3=createWave();
+const phonon3d=createPhonon(view);
 let markers=[], pieces=[], atoms=[], bonds=null;
 function clear(){ view.root.clear(); markers=[]; pieces=[]; atoms=[]; bonds=null; }
 let siteCache={}; const sites=()=>siteCache[st.key]??=S[st.key].sites();
 
 function scene3d(){
-  const inXrd=st.mode===8, waveOn=inXrd&&!st.wave3d;
-  $('vp').classList.toggle('xrd', inXrd);
+  const inXrd=st.mode===8, waveOn=inXrd&&!st.wave3d, inPh=st.mode===11;
   $('vp').classList.toggle('wave', waveOn);
   view.setPaused(waveOn);
+  if(!inPh) view.orb.auto=true;
   $('wavePanel').classList.toggle('show', waveOn);
-  $('xrdChart').classList.toggle('show', inXrd);
   $('xrdHud').classList.toggle('show', inXrd&&st.wave3d);
   $('contestHud').classList.toggle('show', st.mode===10 && (st.contest.phase==='build'||st.contest.phase==='quiz'));
   clear();
@@ -70,6 +149,7 @@ function scene3d(){
     return;
   }
   if(st.mode===9){ super3d.mount(st); return; }
+  if(st.mode===11){ phonon3d.mount(st.key, st.ph); return; }
   if(st.mode===10){
     const ct=st.contest;
     R.add(cellFrame(st.key));
@@ -113,7 +193,8 @@ function onClick(ndc){
     const m=hit.object, {i,site}=m.userData;
     placeClick(i,site,m,st.mode===10);
   } else if(st.mode===1){
-    const hit=view.pick(ndc,atoms); if(hit){ selectAtom(hit.object); panel(); }
+    const hit=view.pick(ndc,atoms);
+    if(hit){ selectAtom(hit.object); ui.panel=true; panel(); syncUI(); redrawCharts(); }
   } else if(st.mode===7){
     const pt=recip3d.pick(ndc); if(pt){ st.rcpSel=pt; recip3d.highlight(pt); panel(); }
   } else if(st.mode===9){
@@ -123,7 +204,7 @@ function onClick(ndc){
 
 function placeClick(i,site,m,inContest){
   const x=t(), k=st.key, ct=st.contest;
-  if(!st.piece){ toast(x.pickFirst); return; }
+  if(!st.piece){ toast(x.pickFirst); ui.panel=true; syncUI(); redrawCharts(); return; }
   if(st.piece!==site.type){
     st.miss[k]++;
     if(inContest&&ct.on){ ct.misses++; ct.score=Math.max(0,ct.score-2); }
@@ -219,6 +300,21 @@ function updXrdUI(a){
   const cv=$('xrdChart'); if(cv) xrd3d.draw(cv,key,st.lang,th,a2,st.xrdSeen,lam);
 }
 
+/* ---------- phonons (lattice vibrations) ---------- */
+function resetPh(){ Object.assign(st.ph, PH_START); }
+function updPhUI(){
+  if(st.mode!==11) return;
+  const x=t(), model=phononModel(st.key), s=model.samples[phononSample(model,st.ph.x)];
+  const set=(id,v)=>{ const el=$(id); if(el) el.textContent=v; };
+  set('phQ', `(${s.q.map(v=>n(v,2)).join(', ')}) · ${model.segNames[s.seg]||''}`);
+  set('phW', `ω = ${n(s.freqs[st.ph.b],2)} √(K/M)`);
+  set('phAmpV', n(st.ph.amp,3));
+  const sl=$('phAmp'); if(sl && Math.abs(+sl.value-st.ph.amp)>.005) sl.value=st.ph.amp;
+  document.querySelectorAll('[data-a="phbr"]').forEach(b=>b.classList.toggle('on', +b.dataset.v===st.ph.b));
+  const pb=$('phPlay'); if(pb) pb.textContent = st.ph.playing ? x.wavePause : x.wavePlay;
+  drawPhChart($('phChart'), st.key, st.lang, st.ph);
+}
+
 /* ---------- contest ---------- */
 function shareUrl(key,score){ return location.href.split('#')[0]+`#challenge=${key}&score=${score}`; }
 function readChallenge(){
@@ -232,6 +328,7 @@ function startContest(target=null){
   const ct=st.contest, k=st.key;
   st.placed[k].clear(); st.miss[k]=0; st.ans[k]={}; st.piece=null;
   Object.assign(ct,{on:true,phase:'build',endAt:performance.now()+CMAX*1000,left:CMAX,score:0,build:0,quiz:0,bonus:0,misses:0,used:0,beat:null,target:target??null});
+  ui.panel=true; ui.chart=false; ui.menu=false;
   render();
 }
 function pauseContest(){ const ct=st.contest; if(!ct.on) return; ct.left=Math.max(0,(ct.endAt-performance.now())/1000); ct.on=false; }
@@ -251,7 +348,7 @@ function updContestHud(){
   const set=(id,v)=>{ const el=$(id); if(el) el.textContent=v; };
   set('cTime',timeStr); set('cTimeH',timeStr); set('cScore',scoreStr); set('cScoreH',scoreStr);
   set('cTimeLblH',x.cTime); set('cScoreLblH',x.cScore);
-  const bar=$('cBar'); if(bar) bar.style.width=Math.max(0,Math.min(100,left/CMAX*100))+'%';
+  const bar=$('cBar'); if(bar) bar.style.transform='scaleX('+Math.max(0,Math.min(1,left/CMAX))+')';
 }
 function handleAnswer(q,o){
   const x=t(), k=st.key, ct=st.contest;
@@ -297,6 +394,7 @@ function header(){
   $('structs').innerHTML=KEYS.map(k=>`<button class="chip ${k===st.key&&!noStruct?'on':''}" data-k="${k}" ${noStruct||(noHcp&&k==='hcp')||lock?'disabled':''}><span class="stFull">${x.st[k]}</span><span class="stShort">${k.toUpperCase()}</span></button>`).join('');
   $('modes').innerHTML=x.modes.map((m,i)=>`<button class="${i===st.mode?'on':''}" data-m="${i}"><span class="n">${n(i+1,0)}</span>${m}</button>`).join('');
   $('langBtn').textContent=st.lang==='fa'?'EN':'فا';
+  const lb=$('langBtn'); if(lb){ lb.title=x.navLang; lb.setAttribute('aria-label', x.navLang); }
   const thLbl=st.theme==='light'? x.themeDark : x.themeLight;
   const tb=$('themeBtn'); tb.title=thLbl; tb.setAttribute('aria-label', thLbl);
   const rl=$('repoLink'), bl=$('blogLink');
@@ -305,6 +403,9 @@ function header(){
   const rt=$('repoText'), bt=$('blogText');
   if(rt){ rt.textContent=x.navRepo; rt.title=x.navRepo; }
   if(bt){ bt.textContent=x.navBlog; bt.title=x.navBlog; }
+  const xc=$('xrdChart'), pc=$('phChart');
+  if(xc) xc.setAttribute('aria-label', x.xrdPick);
+  if(pc) pc.setAttribute('aria-label', x.phPick);
 }
 
 function panel(){
@@ -428,6 +529,18 @@ function panel(){
       <div class="segRow"><span>${x.supAxis}</span><div class="chips">${['x','y','z'].map(a=>`<button class="mini ${st.supAxis===a?'on':''}" data-sa="${a}">${a.toUpperCase()}</button>`).join('')}</div></div>
       <div class="segRow"><span>${x.supLayer}</span><div class="chips">${[0,1,2,3].map(i=>`<button class="mini ${st.supLay===i?'on':''}" data-sl="${i}">${i===0?x.supAll:n(i,0)}</button>`).join('')}</div></div>
       <div class="note" style="margin-top:14px">${sel?`<b>${x.supSel}</b>: ${chosen} · ${x.supCell(n(sel.cell[0],0),n(sel.cell[1],0),n(sel.cell[2],0))}`:x.supHint}</div>`;
+  } else if(st.mode===11){
+    c.innerHTML=`<h2>${x.phH}</h2><p class="lede">${x.phL}</p>
+      <div class="stat"><span>${x.phQ}</span><strong class="readout" id="phQ"></strong></div>
+      <div class="stat"><span>${x.phFreq}</span><strong class="readout" id="phW"></strong></div>
+      <label class="stat"><span>${x.phAmp}</span><strong id="phAmpV"></strong></label>
+      <input type="range" id="phAmp" min="0.02" max="0.16" step="0.005" value="${st.ph.amp}">
+      <div class="segRow"><span>${x.phBranch}</span><div class="chips">${[0,1,2].map(i=>`<button class="mini ${st.ph.b===i?'on':''}" data-a="phbr" data-v="${i}">${n(i+1,0)}</button>`).join('')}</div></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="phPlay" data-a="phplay"></button><button class="btn" data-a="phreset">${x.phReset}</button></div>
+      <div class="note" style="margin-top:12px">${x.phNote}</div>
+      <p class="meta">${x.phPick}</p>`;
+    $('phAmp').oninput=e=>{ st.ph.amp=+e.target.value; phonon3d.refresh(st.ph); updPhUI(); };
+    updPhUI();
   } else if(st.mode===10){
     if(ct.phase==='idle'){
       c.innerHTML=`<h2>${x.cH}</h2><p class="lede">${x.cL(n(CMAX,0),n(10,0),n(2,0),n(25,0),n(15,0),n(1,0))}</p>
@@ -497,17 +610,21 @@ function updPack(){
   $('rVal').textContent=n(r,3);
   $('pState').innerHTML=`<div class="state ${state}">${x[{touch:'touching',gap:'gap',over:'over'}[state]]}</div>`;
   const ref=[['SC',52.4],['BCC',68.0],['FCC',74.0],['HCP',74.0]];
-  $('bars').innerHTML=`<div class="bar cur"><span>${st.key.toUpperCase()} r</span><div class="tr"><div class="fl" style="width:${Math.min(100,pf*100)}%"></div></div><span>${(pf*100).toFixed(1)}%</span></div>`+
-    ref.map(([k,v])=>`<div class="bar"><span>${k}</span><div class="tr"><div class="fl" style="width:${v}%"></div></div><span>${v}%</span></div>`).join('');
+  $('bars').innerHTML=`<div class="bar cur"><span>${st.key.toUpperCase()} r</span><div class="tr"><div class="fl" style="transform:scaleX(${Math.min(1,pf)})"></div></div><span>${(pf*100).toFixed(1)}%</span></div>`+
+    ref.map(([k,v])=>`<div class="bar"><span>${k}</span><div class="tr"><div class="fl" style="transform:scaleX(${v/100})"></div></div><span>${v}%</span></div>`).join('');
 }
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
+  if(ui.menu && !e.target.closest('#navMenu') && !e.target.closest('#menuBtn')){
+    ui.menu=false; syncUI();
+  }
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.k!==undefined&&!b.disabled){
     st.key=b.dataset.k; st.piece=null; st.rcpSel=null; st.supSel=null;
     if(st.mode===8) resetXrd();
     if(st.mode===10) Object.assign(st.contest,{on:false,phase:'idle',target:null,beat:null});
+    ui.menu=false;
     render();
   } else if(b.dataset.m!==undefined){
     const m=+b.dataset.m, prev=st.mode;
@@ -522,8 +639,16 @@ document.addEventListener('click',e=>{
       const c2=st.contest;
       if((c2.phase==='build'||c2.phase==='quiz')&&!c2.on){ c2.on=true; c2.endAt=performance.now()+c2.left*1000; }
     }
+    ui.menu=false;
+    ui.panel=PANEL_FIRST.has(m);
+    ui.chart=hasChart(m);
+    if(m===8) ui.tab=st.wave3d?'xrd':'wave';
     render();
-  } else if(b.dataset.p!==undefined){ st.piece=b.dataset.p; panel(); }
+  } else if(b.id==='menuBtn'){ ui.menu=!ui.menu; syncUI(); }
+  else if(b.id==='panelBtn'){ ui.panel=!ui.panel; if(ui.panel&&isNarrow()) ui.chart=false; syncUI(); redrawCharts(); }
+  else if(b.id==='chartBtn'){ ui.chart=!ui.chart; if(ui.chart&&isNarrow()) ui.panel=false; syncUI(); redrawCharts(); }
+  else if(b.dataset.a==='ctab'){ ui.tab=b.dataset.v; ui.chart=true; if(isNarrow()) ui.panel=false; syncUI(); redrawCharts(); }
+  else if(b.dataset.p!==undefined){ st.piece=b.dataset.p; panel(); }
   else if(b.dataset.l!==undefined){ const r=stack.drop(b.dataset.l); if(r!=='ok') toast(t()[r],'bad'); panel(); }
   else if(b.dataset.a==='undo'){ stack.undo(); panel(); }
   else if(b.dataset.a==='sreset'){ stack.reset(); panel(); }
@@ -551,10 +676,18 @@ document.addEventListener('click',e=>{
   else if(b.dataset.a==='wplay'){ wave3.togglePlay(); }
   else if(b.dataset.a==='wreset'){ wave3.reset(); }
   else if(b.dataset.a==='wmode'){ wave3.toggleMode(); }
-  else if(b.dataset.a==='w3d'){ st.wave3d=b.dataset.v==='1'; render(); }
+  else if(b.dataset.a==='w3d'){
+    st.wave3d=b.dataset.v==='1';
+    ui.tab=st.wave3d?'xrd':'wave';
+    if(!st.wave3d && hasChart(st.mode)) ui.chart=true;
+    render();
+  }
   else if(b.dataset.xp!==undefined){ const p=xrdPeaks(st.key,st.xrdLam).find(z=>z.id===b.dataset.xp); if(p){ st.xrdTheta=Math.min(XRD_TMAX,Math.max(XRD_TMIN,p.th)); st.xrdAuto=false; xrdStep(); } }
   else if(b.dataset.sa!==undefined){ st.supAxis=b.dataset.sa; super3d.highlight(st.supSel,st.supAxis,st.supLay); panel(); }
   else if(b.dataset.sl!==undefined){ st.supLay=+b.dataset.sl; super3d.highlight(st.supSel,st.supAxis,st.supLay); panel(); }
+  else if(b.dataset.a==='phbr'){ st.ph.b=+b.dataset.v; phonon3d.refresh(st.ph); updPhUI(); }
+  else if(b.dataset.a==='phplay'){ st.ph.playing=!st.ph.playing; updPhUI(); }
+  else if(b.dataset.a==='phreset'){ resetPh(); phonon3d.refresh(st.ph); panel(); }
   else if(b.dataset.a==='cstart'){ startContest(st.contest.target); }
   else if(b.dataset.a==='cclear'){ st.contest.target=null; panel(); }
   else if(b.dataset.a==='cagain'){ startContest(null); }
@@ -568,7 +701,7 @@ document.addEventListener('click',e=>{
 const xc=$('xrdChart');
 let xdrag=false;
 xc.addEventListener('pointerdown',e=>{
-  if(st.mode!==8) return;
+  if(st.mode!==8||xdrag||e.isPrimary===false) return;
   xdrag=true; try{ xc.setPointerCapture(e.pointerId); }catch(_){}
   st.xrdAuto=false;
   const th=xrdThetaAt(xc,e.clientX); if(th!==null){ st.xrdTheta=th; xrdStep(); }
@@ -579,8 +712,82 @@ xc.addEventListener('pointermove',e=>{
 });
 const xend=()=>{ xdrag=false; };
 xc.addEventListener('pointerup',xend); xc.addEventListener('pointercancel',xend);
-window.addEventListener('resize',()=>{ if(st.mode===8) xrd3d.draw($('xrdChart'),st.key,st.lang,st.xrdTheta,xrdActive(st.key,st.xrdTheta,st.xrdLam),st.xrdSeen,st.xrdLam); });
 
+/* R(θ) chart: same angle mapping as the wave chart's own x axis */
+const wcv=$('waveChart');
+let wdrag=false;
+function waveThetaAt(canvas,clientX){
+  const W=canvas.clientWidth, small=W<300, lm=small?24:30, rm=7, w=W-lm-rm;
+  if(w<=0) return null;
+  const r=canvas.getBoundingClientRect();
+  const f=Math.min(1,Math.max(0,(clientX-r.left-lm)/w));
+  return XRD_TMIN+f*(XRD_TMAX-XRD_TMIN);
+}
+wcv.addEventListener('pointerdown',e=>{
+  if(st.mode!==8||st.wave3d||wdrag||e.isPrimary===false) return;
+  wdrag=true; try{ wcv.setPointerCapture(e.pointerId); }catch(_){}
+  st.xrdAuto=false;
+  const th=waveThetaAt(wcv,e.clientX); if(th!==null){ st.xrdTheta=th; xrdStep(); }
+});
+wcv.addEventListener('pointermove',e=>{
+  if(!wdrag||st.mode!==8||st.wave3d) return;
+  const th=waveThetaAt(wcv,e.clientX); if(th!==null){ st.xrdTheta=th; xrdStep(); }
+});
+const wend=()=>{ wdrag=false; };
+wcv.addEventListener('pointerup',wend); wcv.addEventListener('pointercancel',wend);
+
+/* phonon dispersion: dragging picks q along the path and the nearest branch */
+const pc=$('phChart');
+let pdrag=false;
+function phAt(e){
+  if(st.mode!==11) return;
+  const p=phononPick(phononModel(st.key), pc, e.clientX, e.clientY);
+  if(!p) return;
+  st.ph.x=p.x; st.ph.b=p.b;
+  phonon3d.refresh(st.ph);
+  updPhUI();
+}
+pc.addEventListener('pointerdown',e=>{
+  if(st.mode!==11||pdrag||e.isPrimary===false) return;
+  pdrag=true; try{ pc.setPointerCapture(e.pointerId); }catch(_){}
+  phAt(e);
+});
+pc.addEventListener('pointermove',e=>{ if(pdrag) phAt(e); });
+const pendP=()=>{ pdrag=false; };
+pc.addEventListener('pointerup',pendP); pc.addEventListener('pointercancel',pendP);
+pc.addEventListener('keydown',e=>{
+  if(st.mode!==11) return;
+  const model=phononModel(st.key);
+  let idx=phononSample(model, st.ph.x), b=st.ph.b, ok=true;
+  if(e.key==='ArrowLeft') idx=Math.max(0, idx-2);
+  else if(e.key==='ArrowRight') idx=Math.min(model.samples.length-1, idx+2);
+  else if(e.key==='ArrowUp') b=(b+1)%3;
+  else if(e.key==='ArrowDown') b=(b+2)%3;
+  else ok=false;
+  if(!ok) return;
+  e.preventDefault();
+  st.ph.x=model.samples[idx].x; st.ph.b=b;
+  phonon3d.refresh(st.ph);
+  updPhUI();
+});
+
+window.addEventListener('resize',()=>{
+  if(isNarrow()&&ui.panel&&ui.chart) ui.chart=false;
+  syncUI(); redrawCharts();
+});
+if(window.ResizeObserver){
+  new ResizeObserver(()=>{ if(ui.chart && !$('chartSheet').hidden) redrawCharts(); }).observe($('chartBody'));
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape') return;
+  if(!ui.menu&&!ui.panel&&!ui.chart) return;
+  ui.menu=ui.panel=ui.chart=false; syncUI();
+});
+
+view.tick.push(now=>{
+  if(st.mode!==11) return;
+  phonon3d.tick(now, st.ph);
+});
 view.tick.push(now=>{
   if(st.mode!==8||!st.xrdAuto) return;
   const slow=!st.wave3d;
@@ -601,7 +808,7 @@ view.tick.push(()=>{
 
 function applyLang(){ const h=document.documentElement; h.lang=st.lang; h.dir=st.lang==='fa'?'rtl':'ltr'; document.title=st.lang==='fa'?'کارگاه بلور · Crystal Workshop':'Crystal Workshop · کارگاه بلور'; }
 function applyTheme(){ document.documentElement.dataset.theme=st.theme; setPalette(getComputedStyle(document.documentElement)); }
-function render(rebuild=true){ header(); if(rebuild) scene3d(); panel(); }
+function render(rebuild=true){ header(); if(rebuild) scene3d(); panel(); syncUI(); redrawCharts(); }
 
 applyLang(); applyTheme();
 const ch=readChallenge();

@@ -29,6 +29,15 @@ Everything runs in the browser. Three.js and KaTeX are vendored under `vendor/`,
 offline and has no CDN dependency. Mathematical notation is typeset from LaTeX with KaTeX, and UI
 numerals stay in Latin digits in both languages so they align with the Persian typeface.
 
+The interface follows the author's blog (same oklch palette, Dibaj for Persian reading text and
+Estedad for the UI). There is no top bar and no side column: the crystal sits full-screen behind
+everything, and every control is a frosted-glass layer floating in one of the four corners —
+brand + menu (structure chips, modes, links) top-start, theme/language/repo/blog top-end, a
+collapsible controls/explanation sheet bottom-start, and a collapsible chart sheet bottom-end.
+The glass layers blur whatever part of the rotating or zoomed scene passes behind them; on
+phones the 2D wave square is docked above an open sheet so its surface and beam marker stay
+visible, and the 3D scene is recentred in the free area.
+
 ## Modes (menu order)
 
 1. **Build** — build SC/BCC/FCC/HCP unit cells by slicing atoms; work out the fraction each site contributes and tally the atoms inside the cell.
@@ -39,9 +48,10 @@ numerals stay in Latin digits in both languages so they align with the Persian t
 6. **Fold** — animate a paper net folding into the unit cell.
 7. **W–S** — Wigner–Seitz cell and the first Brillouin zone.
 8. **Recip** — interactive reciprocal lattice: direct cell, reciprocal points in units of `2π/a`, primitive basis `b₁, b₂, b₃`, click a point for `(hkl)` and `|G|`, overlay the direct partner lattice, show the Brillouin zone, and swap `BCC ↔ FCC`.
-9. **XRD** — powder-diffraction simulation for `a = 3.6 Å` and `λ = 1.54 Å` (Cu Kα): change `θ` with the slider or by dragging on the chart, reveal allowed peaks progressively, show Bragg's law `2d sin θ = nλ` live, auto-scan, and a 3D plane/beam geometry.
+9. **XRD** — powder-diffraction simulation for `a = 3.6 Å`: change `θ` with the slider or by dragging on the chart, pick the anode wavelength (Cu/Co/Cr/Mo Kα), reveal allowed peaks progressively, show Bragg's law `2d sin θ = nλ` live, auto-scan, a 3D plane/beam geometry, and the live 2D wave panel (drag the beam-hit marker on the surface to move the detector).
 10. **Super** — a `3×3×3` supercell for SC/BCC/FCC with equivalent and boundary-site counts, axis and layer selection, a translucent plane, and clickable atoms with cell coordinates.
 11. **Contest** — a 120-second challenge: build the cell and answer four questions for points, pause and resume by switching modes, see your result and rank, and share a challenge link.
+12. **Phonons** — lattice vibrations for SC/BCC/FCC in a nearest-neighbour spring model (inspired by Phonon Studio): a dispersion chart along a high-symmetry path of the Brillouin zone, drag to pick the wave vector `q` and branch, and a `3×3×3` crystal vibrating in that normal mode with adjustable amplitude.
 
 ## Physics and formulas
 
@@ -129,6 +139,28 @@ Improving the accuracy of the simulated curve is a separate follow-up. Pause sto
 Reset clears the collected points for the current structure, the mode button switches between `u`
 and `⟨u²⟩`, and the view toggle keeps the original 3D Bragg geometry reachable.
 
+### Phonons (nearest-neighbour spring model)
+
+The Phonons mode is a small lattice-dynamics toy after the idea of
+[Phonon Studio](https://github.com/TMM-Group/Phonon-Studio) (BSD-3-Clause; only the concept of
+joining a dispersion chart to an animated crystal is borrowed — the code here is our own):
+
+```
+D(q) = (K/M) Σ_R n nᵀ (1 − cos 2π q·R) ,   ω(q) = √λ
+```
+
+The crystal is SC, BCC or FCC (one atom per primitive cell) with one central spring `K` per
+nearest-neighbour pair of mass `M`. `D(q)` is real symmetric 3×3 and is diagonalised with a small
+Jacobi routine, giving three acoustic branches in units of `√(K/M)`. The chart samples a
+high-symmetry path in units of `2π/a` — SC: `Γ–X–M–Γ–R–X`, BCC: `Γ–H–N–Γ–P–H`, FCC:
+`Γ–X–W–K–Γ–L` — and dragging on it picks `q` and the nearest branch. The `3×3×3` crystal then
+moves as `u(R, t) = A ε cos(2π q·R − ωt)`, with `ε` the eigenvector of that branch.
+
+**It is a toy model:** central forces only (no bond bending), so for example the transverse branch
+of SC drops to zero at X, the frequencies are only relative (in units of `√(K/M)`), at `Γ` the
+acoustic mode is a rigid translation with zero frequency, and HCP (two atoms per primitive cell)
+is left out. The dispersion is qualitative, not a real material calculation.
+
 ### Supercell
 
 A `3×3×3` block holds `27 × N` equivalent atoms — 27 (SC), 54 (BCC) or 108 (FCC). Atoms sitting on
@@ -192,31 +224,40 @@ Or press **Run** in FreeMilk. The layout is designed for phones as well; it is c
 
 ```
 index.html          entry page, CSS/JS and KaTeX loading
-style.css           Liquid Glass design, dark theme, phone layout
+style.css           blog palette/type, full-screen stage, corner glass layers
 app.js              state, modes, contest, challenge links
 scene.js            cells, atoms, Three.js scene and palette
 recip.js            reciprocal lattice and the BCC↔FCC proof
 xrd.js              diffraction physics, 2θ chart, Bragg geometry
 wave.js             live 2D wave-equation Bragg simulation and R(θ) chart
+phonon.js           nearest-neighbour phonon dispersion and vibration
 super.js            3D supercell and cell coordinates
 stack.js            layer-stacking game
 fold.js             paper-net folding animation
 ws.js               Wigner–Seitz cell
 i18n.js             Persian/English strings
-fonts/              Estedad variable font (woff2)
+fonts/              Estedad and Dibaj fonts (woff2)
 vendor/three.*.js   local Three.js
 vendor/katex/       KaTeX 0.16.22 and its fonts
 ```
 
 ## Technical notes
 
-- Persian text uses a local copy of the **Estedad** variable font (`fonts/Estedad-Variable.woff2`),
-  falling back to `Vazirmatn` and then `Tahoma`. The font is vendored rather than linked so that
-  Persian renders correctly on phones and offline.
+- Persian reading text uses local copies of **Dibaj** (regular and bold) with **Estedad** as the
+  fallback; UI controls use Estedad. The fonts are vendored rather than linked so that Persian
+  renders correctly on phones and offline.
 - UI numerals use Latin digits in both languages for better alignment with the Persian typeface;
   formulas are typeset from LaTeX with KaTeX.
 - Inline formulas are wrapped in an isolated left-to-right run, so a list such as `b₁, b₂, b₃` keeps
   its order inside right-to-left Persian text.
+- Charts live in their own glass sheet (bottom-end corner): the diffraction `I(2θ)` and live wave
+  `R(θ)` charts share tabs in XRD mode, and the phonon dispersion chart gets the whole sheet; each
+  chart can be hidden with its corner pill. `prefers-reduced-motion` stops the automatic 3D orbit
+  and the sheet transitions.
+- Motion follows the design-engineering rules used across the UI: exact transitioned properties
+  (never `all`), custom `ease-out` curves under 200 ms, `:active` press feedback, hover styles
+  gated behind `(hover: hover) and (pointer: fine)`, transform/opacity-only bar animations, and a
+  visible `:focus-visible` ring.
 - All libraries are vendored locally; there is no CDN dependency.
 - Modern WebGL-capable browsers are supported.
 - After changing `style.css`, bump the `?v=` query in `index.html` so browsers pick up the new file.

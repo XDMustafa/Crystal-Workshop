@@ -1,6 +1,6 @@
-import { THREE, css } from './scene.js?v=20261223';
-import { T, num } from './i18n.js?v=20261223';
-import { XRD_A, XRD_LAM, XRD_TMIN, XRD_TMAX } from './xrd.js?v=20261223';
+import { THREE, css } from './scene.js?v=20261225';
+import { T, num } from './i18n.js?v=20261225';
+import { XRD_A, XRD_LAM, XRD_TMIN, XRD_TMAX } from './xrd.js?v=20261225';
 
 /* Live 2D wave-equation Bragg panel.
    Second-order finite differences on an N x N grid, ping-ponging between two
@@ -321,7 +321,7 @@ export function createWave() {
         if (r.width) setHitX((e.clientX - r.left) / r.width);
       };
       cv.addEventListener('pointerdown', e => {
-        if (!active) return;
+        if (!active || down || e.isPrimary === false) return;
         down = true; moved = false; sx = e.clientX;
         try { cv.setPointerCapture(e.pointerId); } catch (_) {}
       });
@@ -359,8 +359,10 @@ export function createWave() {
 
   function layout() {
     if (!cv || !mainEl) return;
-    const W = mainEl.clientWidth, H = mainEl.clientHeight;
-    if (!W || !H) return;
+    const cs = getComputedStyle(mainEl);
+    const W = mainEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = mainEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (!(W > 0 && H > 0)) return;
     const s = Math.max(64, Math.floor(Math.min(W, H)));
     if (cv.style.width !== s + 'px' || cv.style.height !== s + 'px') {
       cv.style.width = s + 'px'; cv.style.height = s + 'px';
@@ -688,6 +690,7 @@ export function createWave() {
     const g = chart.getContext('2d');
     if (!g) return;
     g.setTransform(d2, 0, 0, d2, 0, 0); g.clearRect(0, 0, W, H);
+    g.direction = 'ltr'; /* keep formula labels left-to-right inside an RTL page */
     const ink2 = css('--ink-2'), ln = css('--line'), accent = css('--accent'), good = css('--good');
     const x = T[lang];
     const small = W < 300;
@@ -747,7 +750,9 @@ export function createWave() {
       }
       if (line) lines.push(line);
       const lh = (small ? 12 : 14), y0 = tm + h / 2 - (lines.length - 1) * lh / 2;
+      g.direction = lang === 'fa' ? 'rtl' : 'ltr';
       lines.forEach((l, i) => g.fillText(l, lm + w / 2, y0 + i * lh));
+      g.direction = 'ltr';
     }
     const cx = xOf(theta);
     if (cx >= lm - 1 && cx <= lm + w + 1) {

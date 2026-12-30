@@ -199,26 +199,36 @@ export function createView(canvas,onClick){
   scene.add(new THREE.HemisphereLight(0xfff6e6,0x6a7b8f,1.6));
   const sun=new THREE.DirectionalLight(0xffffff,1.6); sun.position.set(3,5,4); scene.add(sun);
   const root=new THREE.Group(); scene.add(root);
-  const orb={th:.75,ph:1.1,dist:4.4,auto:true};
+  const orb={th:.75,ph:1.1,dist:4.4,auto:!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches};
   let down=null;
   const upd=()=>{cam.position.setFromSphericalCoords(orb.dist,orb.ph,orb.th);cam.lookAt(0,0,0);};
-  canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,moved:0};canvas.setPointerCapture(e.pointerId);orb.auto=false;});
+  canvas.addEventListener('pointerdown',e=>{ if(down||e.isPrimary===false) return; down={x:e.clientX,y:e.clientY,moved:0}; try{canvas.setPointerCapture(e.pointerId);}catch(_){} orb.auto=false;});
   canvas.addEventListener('pointermove',e=>{ if(!down)return; const dx=e.clientX-down.x,dy=e.clientY-down.y; down.moved+=Math.abs(dx)+Math.abs(dy); down.x=e.clientX;down.y=e.clientY;
     orb.th-=dx*.008; orb.ph=Math.min(Math.PI-.15,Math.max(.15,orb.ph-dy*.008)); upd(); });
   canvas.addEventListener('pointerup',e=>{ if(down&&down.moved<6){ const r=canvas.getBoundingClientRect();
       onClick(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1)); } down=null; });
+  canvas.addEventListener('pointercancel',()=>{ down=null; });
   canvas.addEventListener('wheel',e=>{e.preventDefault();orb.dist=Math.min(16,Math.max(2,orb.dist*(1+e.deltaY*.001)));upd();},{passive:false});
-  const ro=new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h)return; renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix();});
+  /* Tall phone screens widen the vertical field of view so the horizontal extent
+     matches a 0.9-aspect canvas: a full-height stage then never crops the scene. */
+  const REF_A=.9, TAN0=Math.tan(cam.fov*Math.PI/360);
+  let tanHalf=TAN0;
+  const sizeCam=()=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h) return;
+    const a=w/h;
+    tanHalf=TAN0*(a<REF_A?REF_A/a:1);
+    cam.fov=2*Math.atan(tanHalf)*180/Math.PI;
+    cam.aspect=a; cam.updateProjectionMatrix();
+  };
+  const ro=new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h)return; renderer.setSize(w,h,false); sizeCam();});
   ro.observe(canvas);
   const ray=new THREE.Raycaster();
   const pick=(ndc,objs)=>{ray.setFromCamera(ndc,cam);return ray.intersectObjects(objs,true)[0];};
-  /* Distance at which a scene of radius r just fits the frame, whichever way the
-     canvas is shaped: a short phone canvas constrains the vertical extent, a wide
-     desktop one may constrain the horizontal. */
+  /* Distance at which a scene of radius r just fits the frame width; on wide
+     screens the vertical extent is the binding one. */
   const fitDist=(r,pad=1.06)=>{
     const a=canvas.clientWidth/Math.max(1,canvas.clientHeight) || 1;
-    const v=cam.fov*Math.PI/180/2;
-    return pad*r/(Math.tan(v)*Math.min(1,a));
+    return pad*r/(tanHalf*Math.min(1,a));
   };
   const tweens=[];
   const tick=[];
@@ -229,6 +239,7 @@ export function createView(canvas,onClick){
     tick.forEach(f=>f(t));
     if(!paused) renderer.render(scene,cam);
   });
+  sizeCam();
   upd();
   return {scene,root,cam,orb,upd,pick,tweens,tick,fitDist,setPaused:v=>{paused=!!v;}};
 }
